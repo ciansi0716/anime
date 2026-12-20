@@ -17,9 +17,9 @@
 
     <header>
         <div class="header-row">
-            <h1>📺 我的動漫紀錄</h1>
+            <h1>🎀 我的動漫紀錄</h1>
             <div class="header-actions">
-                <button id="btn-add" class="action-btn add-btn">+ 新增動畫</button>
+                <button id="btn-add" class="action-btn add-btn">+ 新增</button>
             </div>
         </div>
         <div class="controls-bar">
@@ -54,34 +54,31 @@
     </div>
     
     <div id="detail-modal" class="modal">
-        <div class="modal-content">
-            <span class="close-btn" onclick="closeModal('detail-modal')">&times;</span>
-            <div class="modal-body">
+        <div class="modal-content detail-content">
+            <div class="detail-hero">
                 <img id="modal-img" src="" alt="封面圖">
-                <div class="modal-info">
-                    <h2 id="modal-title">標題</h2>
-                    <div id="modal-rating" class="star-rating"></div>
-                    <p>狀態：<span id="modal-status" class="status-badge">--</span></p>
-                    <p class="modal-meta">編號：<span id="modal-id">--</span> | 集數：<span id="modal-eps">--</span></p>
-                    <p>上架日期：<span id="modal-date">--</span></p>
-                    <p id="modal-web-row">⭐ 網評：<span id="modal-web-score">--</span></p>
-                    <p>備註：<span id="modal-note">--</span></p>
-
-                    <div class="action-buttons">
-                        <button id="btn-edit" class="action-btn edit-btn">✏️ 修改</button>
-                        <button id="btn-delete" class="action-btn delete-btn">🗑️ 刪除</button>
-                    </div>
-
-                    <div id="related-series-area" style="display:none;">
-                        <h4>🎬 同系列作品：</h4>
-                        <div id="related-list" class="related-list"></div>
-                    </div>
-                    <hr>
-                    <div class="modal-links">
-                        <a id="link-bahamut" href="#" target="_blank" class="btn-link baha">動畫瘋搜尋</a>
-                        <a id="link-bilibili" href="#" target="_blank" class="btn-link bili">Bilibili 搜尋</a>
-                        <a id="link-google" href="#" target="_blank" rel="noopener" class="btn-link google">Google 搜尋</a>
-                    </div>
+                <span class="close-btn" onclick="closeModal('detail-modal')">&times;</span>
+                <h2 id="modal-title">標題</h2>
+                <div id="modal-score-overlay" class="score-overlay"></div>
+            </div>
+            <div class="detail-body">
+                <div class="detail-tags">
+                    <span id="modal-status" class="status-badge">--</span>
+                    <span class="detail-tag" id="modal-date">--</span>
+                    <span class="detail-tag" id="modal-eps">--</span>
+                    <button id="btn-edit" type="button" title="修改">✏️</button>
+                </div>
+                <p class="detail-sub">編號 <span id="modal-id">--</span>　<span id="modal-rating"></span></p>
+                <p id="modal-web-row" class="detail-sub">⭐ 網評：<span id="modal-web-score">--</span></p>
+                <p class="detail-sub">備註：<span id="modal-note">--</span></p>
+                <div id="related-series-area" style="display:none;">
+                    <h4>🎀 同系列作品</h4>
+                    <div id="related-list" class="related-list"></div>
+                </div>
+                <div class="modal-links">
+                    <a id="link-bahamut" href="#" target="_blank" class="btn-link baha">動畫瘋</a>
+                    <a id="link-bilibili" href="#" target="_blank" class="btn-link bili">Bilibili</a>
+                    <a id="link-google" href="#" target="_blank" rel="noopener" class="btn-link google">Google</a>
                 </div>
             </div>
         </div>
@@ -89,66 +86,53 @@
 
     <div id="form-modal" class="modal">
         <div class="modal-content form-content">
-            <span class="close-btn" onclick="closeModal('form-modal')">&times;</span>
-            <h2 id="form-header-title">編輯動畫</h2>
+            <div class="form-header">
+                <h2 id="form-header-title">🎀 編輯動畫</h2>
+                <button id="btn-delete" type="button" class="delete-btn" style="display:none;">刪除</button>
+                <span class="close-btn" onclick="closeModal('form-modal')">&times;</span>
+            </div>
             <form id="anime-form">
                 <input type="hidden" id="form-action">
-
                 <div class="form-group">
-                    <label>歸類類型:</label>
-                    <select id="form-sheet-select">
-                        <option value="單季">單季</option>
-                        <option value="多季">多季</option>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label>觀看狀態:</label>
-                    <select id="form-status-select">
-                        <option value="watched">✅ 已觀看</option>
-                        <option value="unwatched">⬜ 未觀看</option>
-                        <option value="dropped">🚫 沒興趣</option>
-                    </select>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group half">
-                        <label>編號 (ID):</label>
-                        <input type="text" id="form-id" placeholder="例: 0372-01" required>
-                    </div>
-                    <div class="form-group half">
-                        <label>上架日期:</label>
-                        <input type="date" id="form-date">
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label>動畫名稱:</label>
+                    <label>名稱</label>
                     <input type="text" id="form-title-input" required>
                 </div>
-
                 <div class="form-row">
-                    <div class="form-group half">
-                        <label>集數:</label>
-                        <input type="text" id="form-eps">
-                    </div>
-                    <div class="form-group half">
-                        <label>評分 (1-5):</label>
-                        <input type="number" id="form-rating" min="1" max="5">
-                    </div>
+                    <div class="form-group grow"><label>編號</label><input type="text" id="form-id" placeholder="0372-01" required></div>
+                    <div class="form-group grow"><label>日期</label><input type="date" id="form-date"></div>
+                    <div class="form-group eps"><label>集數</label><input type="text" id="form-eps"></div>
                 </div>
-
                 <div class="form-group">
-                    <label>圖片連結:</label>
+                    <label>圖片連結</label>
                     <input type="text" id="form-img" placeholder="https://...">
                 </div>
-
                 <div class="form-group">
-                    <label>備註:</label>
-                    <textarea id="form-note" rows="2"></textarea>
+                    <label>備註</label>
+                    <input type="text" id="form-note">
                 </div>
-
-                <button type="submit" class="action-btn submit-btn">💾 儲存資料</button>
+                <div class="form-row status-rating-row">
+                    <div class="form-group grow">
+                        <label>狀態</label>
+                        <select id="form-status-select">
+                            <option value="watched">🟢 已觀看</option>
+                            <option value="unwatched">⚪ 未觀看</option>
+                            <option value="dropped">🟠 沒興趣</option>
+                        </select>
+                    </div>
+                    <div class="form-group grow">
+                        <label>我的評分</label>
+                        <div id="form-stars" class="form-stars"></div>
+                        <input type="hidden" id="form-rating">
+                    </div>
+                    <div class="form-group type-group">
+                        <label>類型</label>
+                        <select id="form-sheet-select">
+                            <option value="單季">單季</option>
+                            <option value="多季">多季</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="action-btn submit-btn">儲存</button>
             </form>
         </div>
     </div>

@@ -279,3 +279,67 @@ header, .controls-bar { max-width: 1100px; }
 /* 展開按鈕觸控優化：避免雙擊縮放攔截點擊 */
 .expand-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .anime-row { touch-action: manipulation; }
+
+/* === 粉白設計 === */
+body { background: linear-gradient(180deg,#fff5f7,#ffeef3); color:#4a2c3a; min-height:100vh; }
+header h1, .header-row h1 { color:#4a2c3a; font-weight:800; }
+.add-btn { background:#ff7aa2; border-radius:999px; box-shadow:0 4px 10px rgba(255,122,162,.4); }
+#btn-refresh { border:none; background:#fff; color:#e75480; border-radius:999px; width:34px; padding:6px 0; box-shadow:0 2px 6px rgba(0,0,0,.08); font-size:1rem; }
+#search-input, .controls-bar select { border:1.5px solid #ffd6e2; border-radius:999px; background:#fff; color:#4a2c3a; padding:6px 12px; }
+#search-input::placeholder { color:#b98a9a; }
+.anime-row { background:#fff; border-radius:16px; box-shadow:0 6px 14px rgba(255,122,162,.18); }
+.anime-row:hover { box-shadow:0 8px 18px rgba(255,122,162,.28); }
+.season-row { outline:2px solid #ffd6e2; }
+.row-info h3 { color:#4a2c3a; }
+.row-meta { color:#b98a9a; }
+.expand-btn { border:none; background:#ffeef3; color:#e75480; border-radius:999px; font-weight:700; }
+.status-badge { border-radius:999px; }
+.watched { background:#22c55e; } .unwatched { background:#9ca3af; } .dropped { background:#f59e0b; } .all-watched { background:#9333ea; }
+
+/* 詳細頁 */
+.modal { background:rgba(74,44,58,.45); }
+.modal-content.detail-content { padding:0; border-radius:20px; overflow:hidden; max-width:min(520px,calc(100vw - 16px)); width:min(520px,calc(100vw - 16px)); }
+.detail-hero { position:relative; }
+.detail-hero #modal-img { width:100%; height:220px; object-fit:cover; display:block; border-radius:0; }
+.detail-hero h2 { position:absolute; left:14px; right:70px; bottom:10px; margin:0; color:#fff; font-size:1.15rem; text-shadow:0 2px 8px rgba(0,0,0,.55); }
+.detail-hero .close-btn { position:absolute; top:10px; right:10px; width:30px; height:30px; background:rgba(255,255,255,.92); border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#4a2c3a; z-index:2; }
+.detail-hero .score-overlay { font-size:.9rem; padding:18px 10px 8px 36px; }
+.detail-body { padding:12px 14px 16px; }
+.detail-tags { display:flex; align-items:center; gap:5px; }
+.detail-tags .status-badge { font-size:.72rem; padding:3px 10px; }
+.detail-tag { background:#ffeef3; color:#e75480; border-radius:999px; padding:3px 10px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+#btn-edit { margin-left:auto; background:#ffeef3; border:none; border-radius:999px; width:28px; height:28px; font-size:.85rem; cursor:pointer; flex:none; }
+.detail-sub { font-size:.8rem; color:#b98a9a; margin:7px 0 0; }
+#related-series-area { background:none; border:none; padding:0; margin-top:12px; }
+#related-series-area h4 { margin:0 0 7px; font-size:.92rem; color:#4a2c3a; }
+.related-list { flex-direction:column; flex-wrap:nowrap; gap:5px; }
+.related-item { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff5f7; border:none; border-radius:12px; padding:7px 10px; font-size:.82rem; color:#4a2c3a; }
+.related-item.current { background:#ffeef3; color:#4a2c3a; outline:1.5px solid #ffb3c9; }
+.related-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.related-right { display:flex; align-items:center; gap:6px; flex:none; }
+.related-right .status-badge { font-size:.62rem; padding:2px 8px; }
+.related-score { font-size:.72rem; color:#b98a9a; }
+.modal-links { display:flex; gap:6px; margin-top:14px; }
+.modal-links .btn-link { flex:1; text-align:center; border-radius:999px; padding:8px 2px; font-size:.82rem; margin:0; }
+.btn-link.baha { background:#ff7aa2; } .btn-link.bili { background:#00a1d6; }
+.btn-link.google { background:#fff; color:#e75480; border:1.5px solid #ffd6e2; }
+
+/* 編輯/新增頁：一頁顯示 */
+.modal-content.form-content { border-radius:20px; padding:14px 16px; max-width:min(460px,calc(100vw - 16px)); width:min(460px,calc(100vw - 16px)); margin:16px auto; }
+.form-header { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+.form-header h2 { margin:0; font-size:1.05rem; color:#4a2c3a; }
+.form-header .close-btn { position:static; margin-left:auto; width:28px; height:28px; background:#ffeef3; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:19px; color:#4a2c3a; flex:none; }
+.delete-btn { background:#ef4444; color:#fff; border:none; border-radius:999px; padding:5px 14px; font-size:.8rem; font-weight:700; cursor:pointer; flex:none; }
+.form-group { margin-bottom:8px; }
+.form-group label { font-size:.72rem; color:#b98a9a; margin-bottom:3px; }
+.form-group input, .form-group select { background:#fff5f7; border:1.5px solid #ffd6e2; border-radius:12px; padding:7px 10px; font-size:.9rem; color:#4a2c3a; width:100%; box-sizing:border-box; }
+.form-group select { border-radius:999px; font-weight:700; }
+.form-row { display:flex; gap:8px; }
+.form-row .grow { flex:1; min-width:0; }
+.form-row .eps { width:64px; flex:none; }
+.form-row .type-group { width:76px; flex:none; }
+.status-rating-row { align-items:end; }
+.form-stars { display:flex; gap:1px; padding:4px 0 2px; }
+.form-stars button { background:none; border:none; font-size:1.15rem; padding:0 1px; cursor:pointer; line-height:1; }
+.form-stars .star-off { opacity:.25; filter:grayscale(1); }
+.submit-btn { background:#ff7aa2; border-radius:999px; width:100%; padding:11px; font-size:.95rem; margin-top:8px; box-shadow:0 4px 10px rgba(255,122,162,.4); }

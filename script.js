@@ -321,7 +321,8 @@ function openDetailModal(anime) {
     statusSpan.innerText = anime.statusText;
     statusSpan.className = `status-badge ${anime.status}`;
     document.getElementById('modal-id').innerText = anime.id;
-    document.getElementById('modal-eps').innerText = anime.episodes;
+    document.getElementById('modal-eps').innerText = anime.episodes ? anime.episodes + '集' : '--集';
+    document.getElementById('modal-score-overlay').innerText = scoreDisplay(anime);
     document.getElementById('modal-date').innerText = anime.date;
     document.getElementById('modal-note').innerText = anime.note || "無";
     const webRow = document.getElementById('modal-web-row');
@@ -339,7 +340,6 @@ function openDetailModal(anime) {
     document.getElementById('link-google').href = `https://www.google.com/search?q=${encoded}`;
 
     document.getElementById('btn-edit').onclick = () => openEditForm(anime);
-    document.getElementById('btn-delete').onclick = () => deleteAnime(anime);
 
     const relatedArea = document.getElementById('related-series-area');
     const relatedList = document.getElementById('related-list');
@@ -356,7 +356,7 @@ function openDetailModal(anime) {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
                 btn.className = isCurrent ? 'related-item current' : 'related-item';
-                btn.innerHTML = `${escapeHtml(item.title)} <span class="status-badge ${item.status}" style="font-size:0.68rem;padding:2px 7px;vertical-align:middle;white-space:nowrap">${escapeHtml(item.statusText)}</span> <span class="related-score">${escapeHtml(scoreDisplay(item, true))}</span>`;
+                btn.innerHTML = `<span class="related-title">${escapeHtml(item.title)}</span><span class="related-right"><span class="related-score">${escapeHtml(scoreDisplay(item))}</span><span class="status-badge ${item.status}">${escapeHtml(item.statusText)}</span></span>`;
                 if (!isCurrent) btn.onclick = () => openDetailModal(item);
                 relatedList.appendChild(btn);
             });
@@ -376,7 +376,8 @@ function openEditForm(anime = null) {
     const statusSelect = document.getElementById('form-status-select');
 
     if (anime) {
-        document.getElementById('form-header-title').innerText = "修改動畫資料";
+        document.getElementById('form-header-title').innerText = "🎀 編輯動畫";
+        const delBtn = document.getElementById('btn-delete'); delBtn.style.display = ''; delBtn.onclick = () => deleteAnime(anime);
         document.getElementById('form-action').value = "edit";
         document.getElementById('form-id').value = anime.id;
         document.getElementById('form-id').readOnly = true; 
@@ -396,17 +397,19 @@ function openEditForm(anime = null) {
             } else { document.getElementById('form-date').value = ""; }
         } else { document.getElementById('form-date').value = ""; }
         document.getElementById('form-eps').value = anime.episodes;
-        document.getElementById('form-rating').value = anime.rating;
+        document.getElementById('form-rating').value = anime.rating || ''; renderFormStars();
         document.getElementById('form-img').value = anime.image;
         document.getElementById('form-note').value = anime.note;
     } else {
-        document.getElementById('form-header-title').innerText = "新增動畫";
+        document.getElementById('form-header-title').innerText = "🎀 新增動畫";
+        document.getElementById('btn-delete').style.display = 'none';
         document.getElementById('form-action').value = "add";
         document.getElementById('anime-form').reset();
         document.getElementById('form-id').readOnly = false;
         document.getElementById('form-id').style.backgroundColor = "white";
         sheetSelect.value = "單季";
-        statusSelect.value = "watched";
+        statusSelect.value = "unwatched";
+        document.getElementById('form-rating').value = ''; renderFormStars();
     }
 }
 
@@ -473,7 +476,6 @@ animeForm.onsubmit = async (e) => {
 async function deleteAnime(anime) {
     if (!confirm(`確定要刪除「${anime.title}」嗎？`)) return;
     try {
-        document.getElementById('modal-title').innerText = "刪除中...";
         
         await deleteDoc(doc(db, "animes", anime.id));
         
@@ -486,7 +488,7 @@ async function deleteAnime(anime) {
         }
 
         alert("已刪除！");
-        closeModal('detail-modal');
+        closeModal('form-modal'); closeModal('detail-modal');
         allAnimeData = allAnimeData.filter(item => item.id !== anime.id);
         await cacheSet(allAnimeData, cacheSavedAt || Date.now());
         applyFilterAndSort();
@@ -526,15 +528,36 @@ btnAdd.addEventListener('click', () => openEditForm(null));
 // 手動重新整理按鈕（強制全量重讀 Firestore 並更新快取）
 const btnRefresh = document.createElement('button');
 btnRefresh.id = 'btn-refresh';
-btnRefresh.innerText = '重新整理';
+btnRefresh.innerText = '↻';
 btnRefresh.title = '重新從資料庫載入最新資料';
 btnRefresh.addEventListener('click', async () => {
     btnRefresh.disabled = true;
-    btnRefresh.innerText = '更新中...';
+    btnRefresh.innerText = '…';
     await fetchAnimeData(true);
     btnRefresh.disabled = false;
-    btnRefresh.innerText = '重新整理';
+    btnRefresh.innerText = '↻';
 });
 btnAdd.parentNode.insertBefore(btnRefresh, btnAdd.nextSibling);
+
+
+// 編輯頁點星星評分
+function renderFormStars() {
+    const wrap = document.getElementById('form-stars');
+    const val = parseInt(document.getElementById('form-rating').value) || 0;
+    wrap.innerHTML = '';
+    for (let i = 1; i <= 5; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = '⭐';
+        b.className = i <= val ? 'star-on' : 'star-off';
+        b.onclick = () => {
+            const cur = parseInt(document.getElementById('form-rating').value) || 0;
+            document.getElementById('form-rating').value = (cur === i) ? '' : i;
+            renderFormStars();
+        };
+        wrap.appendChild(b);
+    }
+}
+renderFormStars();
 
 fetchAnimeData();
