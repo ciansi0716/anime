@@ -139,12 +139,15 @@ function escapeHtml(str) {
     return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 // 已觀看顯示自己的評分；未觀看/沒興趣顯示網評
-function scoreDisplay(item) {
+function scoreDisplay(item, full = false) {
     if (item.status === 'watched') {
         const r = Number(item.rating);
-        return r ? `我的評分 ${getStarString(r)} ${r}` : '我的評分 —';
+        if (full) return r ? `我的評分 ${getStarString(r)} ${r}` : '我的評分 —';
+        return r ? `⭐${r}` : '—';
     }
-    return (item.webScore !== null && !isNaN(item.webScore)) ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : '⭐網評 —';
+    const has = item.webScore !== null && item.webScore !== undefined && item.webScore !== '' && !isNaN(item.webScore);
+    if (full) return has ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : '⭐網評 —';
+    return has ? `⭐${Number(item.webScore).toFixed(1)}` : '⭐—';
 }
 
 function applyFilterAndSort() {
@@ -306,7 +309,7 @@ function openDetailModal(anime) {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
                 btn.className = isCurrent ? 'related-item current' : 'related-item';
-                btn.innerHTML = `${escapeHtml(item.title)} <span class="status-badge ${item.status}" style="font-size:0.68rem;padding:2px 7px;vertical-align:middle;white-space:nowrap">${escapeHtml(item.statusText)}</span> <span class="related-score">${escapeHtml(scoreDisplay(item))}</span>`;
+                btn.innerHTML = `${escapeHtml(item.title)} <span class="status-badge ${item.status}" style="font-size:0.68rem;padding:2px 7px;vertical-align:middle;white-space:nowrap">${escapeHtml(item.statusText)}</span> <span class="related-score">${escapeHtml(scoreDisplay(item, true))}</span>`;
                 if (!isCurrent) btn.onclick = () => openDetailModal(item);
                 relatedList.appendChild(btn);
             });
