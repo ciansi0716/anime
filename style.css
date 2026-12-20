@@ -68,7 +68,7 @@ select { padding: 10px; border-radius: 5px; border: 1px solid #ddd; background: 
 #modal-img { width: 250px; border-radius: 8px; }
 .modal-info { flex: 1; }
 .btn-link { display: inline-block; padding: 10px 20px; margin-right: 10px; margin-top: 10px; text-decoration: none; color: white; border-radius: 5px; font-weight: bold; font-size: 1rem; }
-.baha { background-color: #00b4d8; } .bili { background-color: #ff6699; }
+.baha { background-color: #00b4d8; } .bili { background-color: #ff6699; } .google { background-color: #4285f4; }
 #related-series-area { margin-top: 15px; padding: 10px; background-color: #f8f9fa; border-radius: 8px; border-left: 5px solid #00b4d8; }
 .related-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 5px; }
 .related-item { background: white; border: 1px solid #ddd; padding: 6px 12px; border-radius: 20px; font-size: 1rem; cursor: pointer; }
@@ -92,14 +92,23 @@ select { padding: 10px; border-radius: 5px; border: 1px solid #ddd; background: 
     #modal-img { width: 100%; max-width: 250px; margin: 0 auto; } 
 }
 
-/* 🌟 手機版特製 (涵蓋 iPhone 17 / Pro Max)：強制一行 3 個動畫！ */
-@media (max-width: 600px) { 
-    body { padding: 10px; } /* 縮小螢幕邊界，把空間讓給卡片 */
-    .grid-container { 
-        grid-template-columns: repeat(3, 1fr); /* 強制一行 3 欄 */
-        gap: 8px; /* 稍微縮小卡片之間的空隙，避免太擠 */
-    } 
-    .card-info { padding: 6px; }
+/* 手機版：一行 4 個小卡，一屏看到更多 */
+@media (max-width: 600px) {
+    body { padding: 6px; }
+    .grid-container {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+    }
+    .anime-card { border-radius: 6px; }
+    .card-info { padding: 4px 5px 5px; }
+    .card-info h3 {
+        font-size: 0.78rem; line-height: 1.25; margin: 0 0 2px;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        overflow: hidden; min-height: 2.5em;
+    }
+    .card-info .star-rating { font-size: 0.62rem !important; margin: 0; line-height: 1.2; min-height: 0.75rem; }
+    .card-info p { font-size: 0.66rem; margin: 1px 0 3px; white-space: nowrap; }
+    .card-info .status-badge { font-size: 0.64rem; padding: 1px 6px; border-radius: 8px; }
     header h1 { font-size: 1.15rem; margin: 2px 0 6px; }
     header { margin-bottom: 8px; }
     .controls-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
@@ -107,4 +116,5 @@ select { padding: 10px; border-radius: 5px; border: 1px solid #ddd; background: 
     .controls-bar select { width: 100%; min-width: 0; height: 32px; font-size: 0.82rem; padding: 4px 2px; }
     .controls-bar .action-btn, #btn-refresh { height: 32px; font-size: 0.88rem; padding: 4px 6px; }
     #btn-add { grid-column: span 2; }
+    .btn-link { padding: 8px 12px; margin-right: 6px; font-size: 0.92rem; }
 }

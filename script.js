@@ -196,6 +196,7 @@ function openDetailModal(anime) {
     const encoded = encodeURIComponent(searchTitle);
     document.getElementById('link-bahamut').href = `https://ani.gamer.com.tw/search.php?keyword=${encoded}`;
     document.getElementById('link-bilibili').href = `https://search.bilibili.com/all?keyword=${encoded}`;
+    document.getElementById('link-google').href = `https://www.google.com/search?q=${encoded}`;
 
     document.getElementById('btn-edit').onclick = () => openEditForm(anime);
     document.getElementById('btn-delete').onclick = () => deleteAnime(anime);
