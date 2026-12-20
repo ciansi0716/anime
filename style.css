@@ -55,6 +55,7 @@ select { padding: 10px; border-radius: 5px; border: 1px solid #ddd; background: 
 /* 🌟 狀態標籤顏色：已觀看(綠)、未觀看(灰)、沒興趣(紅) */
 .status-badge { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 0.9rem; color: white; font-weight: bold; } 
 .watched { background-color: #28a745; }
+.all-watched { background-color: #7c3aed; }
 .unwatched { background-color: #6c757d; }
 .dropped { background-color: #dc3545; }
 

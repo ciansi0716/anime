@@ -159,7 +159,7 @@ function applyFilterAndSort() {
 
     const passes = (item) => {
         if (keyword && !String(item.title).toLowerCase().includes(keyword)) return false;
-        if (category !== 'all' && category !== 'all_watched' && item.status !== category) return false;
+        if (category !== 'all' && category !== 'all_watched' && category !== 'partial_unwatched' && item.status !== category) return false;
         if (type !== 'all' && item.type !== type) return false;
         return true;
     };
@@ -179,6 +179,12 @@ function applyFilterAndSort() {
             // 全季看完：多季且每一季都已觀看才出現
             const allWatched = members.length > 1 && members.every(m => m.status === 'watched');
             if (!allWatched || matched.length === 0) continue;
+            matched = members;
+        }
+        if (category === 'partial_unwatched') {
+            // 部分未看完：多季中至少一季已觀看、至少一季未觀看
+            const partial = members.length > 1 && members.some(m => m.status === 'watched') && members.some(m => m.status === 'unwatched');
+            if (!partial || matched.length === 0) continue;
             matched = members;
         }
         if (matched.length === 0) continue;
@@ -221,10 +227,10 @@ function rowHtml(anime, group, isRep, filtering) {
             <div class="score-overlay">${escapeHtml(scoreDisplay(anime))}</div>
         </div>
         <div class="row-info">
-            <h3>${escapeHtml(anime.title)}${(isRep && group.members.length > 1 && group.members.every(m => m.status === 'watched')) ? ' <span style="font-size:11px;background:#16a34a;color:#fff;border-radius:999px;padding:2px 8px;vertical-align:middle;white-space:nowrap">全季已看完</span>' : ''}</h3>
+            <h3>${escapeHtml(anime.title)}</h3>
             <p class="row-meta">${escapeHtml(anime.date || '')}</p>
             <div class="row-bottom">
-                <span class="status-badge ${anime.status}">${anime.statusText}</span>
+                ${(isRep && group.members.length > 1 && group.members.every(m => m.status === 'watched')) ? '<span class="status-badge all-watched">全看完</span>' : `<span class="status-badge ${anime.status}">${anime.statusText}</span>`}
                 ${showExpand ? `<button type="button" class="expand-btn" data-series="${escapeHtml(group.key)}" aria-expanded="${expanded}">共${group.members.length}季 ${expanded ? '∧' : '∨'}</button>` : ''}
             </div>
         </div>`;
