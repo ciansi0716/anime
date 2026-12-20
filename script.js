@@ -305,55 +305,62 @@ gridContainer.addEventListener('click', (e) => {
 });
 
 // --- 6. 詳細彈窗 ---
+function setText(id, v) { const el = document.getElementById(id); if (el) el.innerText = v; }
 function openDetailModal(anime) {
-    document.getElementById('modal-title').innerText = anime.title;
+    // 先顯示彈窗，避免任一欄位出錯時整頁打不開（新舊版快取混載防護）
+    if (detailModal) { detailModal.style.display = 'block'; document.body.style.overflow = 'hidden'; }
+    try { openDetailModalInner(anime); } catch (e) { console.error('詳細頁開啟錯誤', e); }
+}
+function openDetailModalInner(anime) {
+    setText('modal-title', anime.title);
     const imgEl = document.getElementById('modal-img');
     imgEl.src = anime.image ? anime.image : defaultImg;
     imgEl.onerror = function() { this.src = defaultImg; };
     const statusSelect = document.getElementById('modal-status');
-    statusSelect.value = anime.status;
+    if (statusSelect) { statusSelect.value = anime.status;
     statusSelect.onchange = async () => {
         const map = { watched:['已觀看','TRUE'], unwatched:['未觀看','FALSE'], dropped:['沒興趣','沒興趣'] };
         anime.status = statusSelect.value;
         anime.statusText = map[anime.status][0];
-        document.getElementById('modal-score').innerText = scoreDisplay(anime);
-        document.getElementById('modal-score-overlay').innerText = scoreDisplay(anime);
+        setText('modal-score', scoreDisplay(anime));
+        setText('modal-score-overlay', scoreDisplay(anime));
         await saveAnimeFields(anime, { watchStatus: map[anime.status][1] });
-    };
-    document.getElementById('modal-eps').innerText = anime.episodes ? anime.episodes + '集' : '--集';
-    document.getElementById('modal-score').innerText = scoreDisplay(anime);
-    document.getElementById('modal-score-overlay').innerText = scoreDisplay(anime);
-    document.getElementById('modal-date').innerText = anime.date;
-    document.getElementById('modal-note').innerText = anime.note || "";
+    }; }
+    setText('modal-eps', anime.episodes ? anime.episodes + '集' : '--集');
+    setText('modal-score', scoreDisplay(anime));
+    setText('modal-score-overlay', scoreDisplay(anime));
+    setText('modal-date', anime.date);
+    setText('modal-note', anime.note || "");
 
     let searchTitle = anime.title.replace(/[\(（].*$/, '').trim();
     const encoded = encodeURIComponent(searchTitle);
-    document.getElementById('link-bahamut').href = `https://ani.gamer.com.tw/search.php?keyword=${encoded}`;
-    document.getElementById('link-bilibili').href = `https://search.bilibili.com/all?keyword=${encoded}`;
-    document.getElementById('link-google').href = `https://www.google.com/search?q=${encoded}`;
+    { const _l=document.getElementById('link-bahamut'); if(_l) _l.href = `https://ani.gamer.com.tw/search.php?keyword=${encoded}`; }
+    { const _l=document.getElementById('link-bilibili'); if(_l) _l.href = `https://search.bilibili.com/all?keyword=${encoded}`; }
+    { const _l=document.getElementById('link-google'); if(_l) _l.href = `https://www.google.com/search?q=${encoded}`; }
 
     const titleEl = document.getElementById('modal-title');
-    titleEl.onblur = async () => {
+    if (titleEl) titleEl.onblur = async () => {
         const v = titleEl.innerText.trim();
         if (!v || v === anime.title) { titleEl.innerText = anime.title; return; }
         anime.title = v;
         await saveAnimeFields(anime, { title: v });
         openDetailModal(anime);
     };
-    titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); titleEl.blur(); } };
+    if (titleEl) titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); titleEl.blur(); } };
     const noteEl = document.getElementById('modal-note');
-    noteEl.onblur = async () => {
+    if (noteEl) noteEl.onblur = async () => {
         const v = noteEl.innerText.trim();
         if (v === (anime.note || "")) return;
         anime.note = v;
         await saveAnimeFields(anime, { notes: v });
     };
-    noteEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); noteEl.blur(); } };
+    if (noteEl) noteEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); noteEl.blur(); } };
 
-    document.getElementById('btn-edit').onclick = () => openEditForm(anime);
+    { const _b=document.getElementById('btn-edit'); if(_b) _b.onclick = () => openEditForm(anime); }
 
     const relatedArea = document.getElementById('related-series-area');
     const relatedList = document.getElementById('related-list');
+    if (!relatedArea || !relatedList) return;
     relatedList.innerHTML = '';
     if (anime.id && String(anime.id).includes('-')) {
         const currentSeriesId = String(anime.id).split('-')[0];
