@@ -219,7 +219,7 @@ function rowHtml(anime, group, isRep, filtering) {
             <p class="row-meta">${escapeHtml(anime.date || '')}　${escapeHtml(scoreDisplay(anime))}</p>
             <div class="row-bottom">
                 <span class="status-badge ${anime.status}">${anime.statusText}</span>
-                ${showExpand ? `<button class="expand-btn" data-series="${escapeHtml(group.key)}">共${group.members.length}季 ${expanded ? '∧' : '∨'}</button>` : ''}
+                ${showExpand ? `<button type="button" class="expand-btn" data-series="${escapeHtml(group.key)}" aria-expanded="${expanded}">共${group.members.length}季 ${expanded ? '∧' : '∨'}</button>` : ''}
             </div>
         </div>`;
 }
@@ -236,7 +236,7 @@ function renderAnime(groupList, filtering) {
         const card = document.createElement('div');
         card.className = 'anime-row';
         card.innerHTML = rowHtml(group.rep, group, true, filtering);
-        card.addEventListener('click', () => openDetailModal(group.rep));
+        card.addEventListener('click', (e) => { if (e.target.closest('.expand-btn')) return; openDetailModal(group.rep); });
         const btn = card.querySelector('.expand-btn');
         if (btn) btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -470,7 +470,7 @@ const resetExpandAndApply = () => { expandedSeries.clear(); applyFilterAndSort()
 searchInput.addEventListener('input', resetExpandAndApply);
 filterSelect.addEventListener('change', resetExpandAndApply);
 typeSelect.addEventListener('change', resetExpandAndApply);
-sortSelect.addEventListener('change', applyFilterAndSort);
+sortSelect.addEventListener('change', resetExpandAndApply);
 btnAdd.addEventListener('click', () => openEditForm(null));
 
 // 手動重新整理按鈕（強制全量重讀 Firestore 並更新快取）
