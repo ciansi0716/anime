@@ -306,8 +306,7 @@ function openDetailModal(anime) {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
                 btn.className = isCurrent ? 'related-item current' : 'related-item';
-                const typeTag = item.type === 'multi' ? '多季' : '單季';
-                btn.innerHTML = `${escapeHtml(item.title)} <span class="type-tag">${typeTag}</span> <span class="related-score">${escapeHtml(scoreDisplay(item))}</span>`;
+                btn.innerHTML = `${escapeHtml(item.title)} <span class="status-badge ${item.status}" style="font-size:0.68rem;padding:2px 7px;vertical-align:middle;white-space:nowrap">${escapeHtml(item.statusText)}</span> <span class="related-score">${escapeHtml(scoreDisplay(item))}</span>`;
                 if (!isCurrent) btn.onclick = () => openDetailModal(item);
                 relatedList.appendChild(btn);
             });
