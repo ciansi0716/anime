@@ -3,10 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Cache-Control" content="no-cache">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>我的動漫紀錄</title>
-    <!-- 🌟 改為 ?v=3 強制手機抓取最新的沒興趣標籤顏色 -->
-    <link rel="stylesheet" href="style.css?v=20261221d">
+    <!-- 每次開啟自動帶時間戳載入最新版，主畫面捷徑不用改網址 -->
+    <script>
+      window.__assetVersion = Date.now();
+      document.write('<link rel="stylesheet" href="style.css?v=' + window.__assetVersion + '">');
+    </script>
 </head>
 <body>
 
@@ -147,6 +152,11 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=20261221d"></script>
+    <script>
+      var s = document.createElement('script');
+      s.type = 'module';
+      s.src = 'script.js?v=' + (window.__assetVersion || Date.now());
+      document.body.appendChild(s);
+    </script>
 </body>
 </html>
