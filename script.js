@@ -57,6 +57,7 @@ function normalizeAnime(id, d) {
         status: status,
         statusText: statusText,
         type: d.animeType || 'single',
+        webScore: (d.webScore === undefined || d.webScore === null || d.webScore === '') ? null : Number(d.webScore),
     };
 }
 
@@ -72,7 +73,7 @@ async function cacheGet() {
     try {
         const dbCache = await idbOpen();
         return await new Promise((resolve, reject) => {
-            const req = dbCache.transaction('kv').objectStore('kv').get('animes');
+            const req = dbCache.transaction('kv').objectStore('kv').get('animes-v2');
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => reject(req.error);
         });
@@ -84,7 +85,7 @@ async function cacheSet(data, savedAt) {
         const dbCache = await idbOpen();
         await new Promise((resolve, reject) => {
             const tx = dbCache.transaction('kv', 'readwrite');
-            tx.objectStore('kv').put({ savedAt: savedAt, data: data }, 'animes');
+            tx.objectStore('kv').put({ savedAt: savedAt, data: data }, 'animes-v2');
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
         });
@@ -122,59 +123,135 @@ async function fetchAnimeData(forceRefresh = false) {
     }
 }
 
-// --- 4. 篩選與排序 ---
-function applyFilterAndSort() {
-    let result = [...allAnimeData];
-    const keyword = searchInput.value.toLowerCase().trim();
-    if (keyword) result = result.filter(item => String(item.title).toLowerCase().includes(keyword));
-    const category = filterSelect.value;
-    if (category !== 'all') result = result.filter(item => item.status === category);
-    const type = typeSelect.value;
-    if (type !== 'all') result = result.filter(item => item.type === type);
-    const sortType = sortSelect.value;
-    result.sort((a, b) => {
-        if (sortType === 'newest' || sortType === 'oldest') {
-            const timeA = a.date ? new Date(a.date).getTime() : 0;
-            const timeB = b.date ? new Date(b.date).getTime() : 0;
-            const safeA = isNaN(timeA) ? 0 : timeA;
-            const safeB = isNaN(timeB) ? 0 : timeB;
-            if (sortType === 'newest') return safeB - safeA; 
-            if (sortType === 'oldest') return safeA - safeB; 
-        }
-        if (sortType === 'id_asc') return String(a.id).localeCompare(String(b.id));
-        if (sortType === 'id_desc') return String(b.id).localeCompare(String(a.id));
-        if (sortType === 'rating_desc') return (Number(b.rating) || 0) - (Number(a.rating) || 0);
-        if (sortType === 'rating_asc') return (Number(a.rating) || 0) - (Number(b.rating) || 0);
-    });
-    currentFilteredData = result;
-    renderAnime(currentFilteredData);
+// --- 4. 篩選、排序與系列分組 ---
+const expandedSeries = new Set();
+
+function seriesKey(item) {
+    const id = String(item.id || '');
+    return id.includes('-') ? id.split('-')[0] : id;
+}
+function seasonNum(item) {
+    const parts = String(item.id || '').split('-');
+    const n = parseInt(parts[1], 10);
+    return isNaN(n) ? 999 : n;
+}
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+// 已觀看顯示自己的評分；未觀看/沒興趣顯示網評
+function scoreDisplay(item) {
+    if (item.status === 'watched') {
+        const r = Number(item.rating);
+        return r ? `我的評分 ${getStarString(r)} ${r}` : '我的評分 —';
+    }
+    return (item.webScore !== null && !isNaN(item.webScore)) ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : '⭐網評 —';
 }
 
-// --- 5. 渲染卡片 ---
-function renderAnime(data) {
-    gridContainer.innerHTML = ''; 
-    if (data.length === 0) {
-        gridContainer.innerHTML = "<p style='grid-column:1/-1;text-align:center;'>沒有符合條件的動畫。</p>";
+function applyFilterAndSort() {
+    const keyword = searchInput.value.toLowerCase().trim();
+    const category = filterSelect.value;
+    const type = typeSelect.value;
+    const sortType = sortSelect.value;
+    const filtering = !!(keyword || category !== 'all' || type !== 'all');
+
+    const passes = (item) => {
+        if (keyword && !String(item.title).toLowerCase().includes(keyword)) return false;
+        if (category !== 'all' && item.status !== category) return false;
+        if (type !== 'all' && item.type !== type) return false;
+        return true;
+    };
+
+    // 依系列編號分組；任一季符合篩選，整組出現（不會被第一季藏起來）
+    const groups = new Map();
+    for (const item of allAnimeData) {
+        const key = seriesKey(item);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+    }
+    let groupList = [];
+    for (const [key, members] of groups) {
+        members.sort((a, b) => seasonNum(a) - seasonNum(b) || String(a.id).localeCompare(String(b.id)));
+        const matched = members.filter(passes);
+        if (matched.length === 0) continue;
+        groupList.push({ key, members, matched, rep: members[0] });
+    }
+
+    const dateVal = (item) => { const t = item.date ? new Date(item.date).getTime() : 0; return isNaN(t) ? 0 : t; };
+    // 排序鍵取符合篩選成員中的代表值，讓新季/高分季能浮上來
+    groupList.sort((ga, gb) => {
+        const A = ga.matched, B = gb.matched;
+        if (sortType === 'newest') return Math.max(...B.map(dateVal)) - Math.max(...A.map(dateVal));
+        if (sortType === 'oldest') return Math.min(...A.map(dateVal)) - Math.min(...B.map(dateVal));
+        if (sortType === 'id_asc') return String(ga.rep.id).localeCompare(String(gb.rep.id));
+        if (sortType === 'id_desc') return String(gb.rep.id).localeCompare(String(ga.rep.id));
+        if (sortType === 'rating_desc') return Math.max(...B.map(i => Number(i.rating) || 0)) - Math.max(...A.map(i => Number(i.rating) || 0));
+        if (sortType === 'rating_asc') return Math.max(...A.map(i => Number(i.rating) || 0)) - Math.max(...B.map(i => Number(i.rating) || 0));
+        if (sortType === 'web_desc') {
+            // 網評排序：用網評分數排（已觀看不顯示網評但仍參與排序），沒分數排最後
+            const wa = Math.max(...A.map(i => (i.webScore === null || isNaN(i.webScore)) ? -1 : i.webScore));
+            const wb = Math.max(...B.map(i => (i.webScore === null || isNaN(i.webScore)) ? -1 : i.webScore));
+            return wb - wa;
+        }
+        return 0;
+    });
+
+    currentFilteredData = groupList;
+    renderAnime(groupList, filtering);
+}
+
+// --- 5. 渲染橫排明細 ---
+function rowHtml(anime, group, isRep, filtering) {
+    const displayImg = anime.image ? anime.image : defaultImg;
+    const showExpand = isRep && group.members.length > 1;
+    const autoExpand = filtering && group.matched.some(m => m.id !== group.rep.id);
+    const expanded = expandedSeries.has(group.key) || autoExpand;
+    return `
+        <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
+        <div class="row-info">
+            <h3>${escapeHtml(anime.title)}</h3>
+            <p class="row-meta">${escapeHtml(anime.date || '')}　${escapeHtml(scoreDisplay(anime))}</p>
+            <div class="row-bottom">
+                <span class="status-badge ${anime.status}">${anime.statusText}</span>
+                ${showExpand ? `<button class="expand-btn" data-series="${escapeHtml(group.key)}">共${group.members.length}季 ${expanded ? '∧' : '∨'}</button>` : ''}
+            </div>
+        </div>`;
+}
+
+function renderAnime(groupList, filtering) {
+    gridContainer.innerHTML = '';
+    if (groupList.length === 0) {
+        gridContainer.innerHTML = "<p style='text-align:center;'>沒有符合條件的動畫。</p>";
         return;
     }
-    data.forEach(anime => {
-        const starHTML = getStarString(anime.rating);
-        const displayImg = anime.image ? anime.image : defaultImg;
+    const frag = document.createDocumentFragment();
+    for (const group of groupList) {
+        const autoExpand = filtering && group.matched.some(m => m.id !== group.rep.id);
+        const expanded = expandedSeries.has(group.key) || autoExpand;
         const card = document.createElement('div');
-        card.className = 'anime-card';
-        card.style.animation = "fadeIn 0.5s ease";
-        card.innerHTML = `
-            <img src="${displayImg}" onerror="this.src='${defaultImg}'" alt="${anime.title}">
-            <div class="card-info">
-                <h3>${anime.title}</h3>
-                <div class="star-rating" style="font-size:1rem;">${starHTML}</div>
-                <p>${anime.date}</p>
-                <span class="status-badge ${anime.status}">${anime.statusText}</span>
-            </div>
-        `;
-        card.addEventListener('click', () => openDetailModal(anime));
-        gridContainer.appendChild(card);
-    });
+        card.className = 'anime-row';
+        card.innerHTML = rowHtml(group.rep, group, true, filtering);
+        card.addEventListener('click', () => openDetailModal(group.rep));
+        const btn = card.querySelector('.expand-btn');
+        if (btn) btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (expandedSeries.has(group.key)) expandedSeries.delete(group.key);
+            else expandedSeries.add(group.key);
+            applyFilterAndSort();
+        });
+        frag.appendChild(card);
+        if (expanded && group.members.length > 1) {
+            // 展開：其他季由上到下少到多；篩選中只顯示符合的季（外加第一季代表列）
+            const others = group.members.slice(1).filter(m => !filtering || group.matched.includes(m));
+            for (const m of others) {
+                const sub = document.createElement('div');
+                sub.className = 'anime-row season-row';
+                sub.innerHTML = rowHtml(m, group, false, filtering);
+                sub.addEventListener('click', () => openDetailModal(m));
+                frag.appendChild(sub);
+            }
+        }
+    }
+    gridContainer.appendChild(frag);
 }
 
 // --- 6. 詳細彈窗 ---
@@ -191,6 +268,13 @@ function openDetailModal(anime) {
     document.getElementById('modal-eps').innerText = anime.episodes;
     document.getElementById('modal-date').innerText = anime.date;
     document.getElementById('modal-note').innerText = anime.note || "無";
+    const webRow = document.getElementById('modal-web-row');
+    if (anime.status === 'watched') { webRow.style.display = 'none'; }
+    else {
+        webRow.style.display = '';
+        document.getElementById('modal-web-score').innerText =
+            (anime.webScore !== null && anime.webScore !== undefined && !isNaN(anime.webScore)) ? Number(anime.webScore).toFixed(1) + '（Bangumi）' : '—';
+    }
 
     let searchTitle = anime.title.replace(/[\(（].*$/, '').trim();
     const encoded = encodeURIComponent(searchTitle);
@@ -216,7 +300,8 @@ function openDetailModal(anime) {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
                 btn.className = isCurrent ? 'related-item current' : 'related-item';
-                btn.innerText = item.title;
+                const typeTag = item.type === 'multi' ? '多季' : '單季';
+                btn.innerHTML = `${escapeHtml(item.title)} <span class="type-tag">${typeTag}</span> <span class="related-score">${escapeHtml(scoreDisplay(item))}</span>`;
                 if (!isCurrent) btn.onclick = () => openDetailModal(item);
                 relatedList.appendChild(btn);
             });
@@ -303,7 +388,7 @@ animeForm.onsubmit = async (e) => {
     };
 
     try {
-        await setDoc(doc(db, "animes", newId), firestoreData);
+        await setDoc(doc(db, "animes", newId), firestoreData, { merge: true });
         
         if (gasApiUrl && gasApiUrl !== "你的_GAS_網頁應用程式_網址") {
             const syncData = { ...firestoreData, action: document.getElementById('form-action').value };
@@ -317,6 +402,8 @@ animeForm.onsubmit = async (e) => {
         alert("儲存成功！");
         closeModal('form-modal');
         const savedAnime = normalizeAnime(newId, firestoreData);
+        const prevAnime = allAnimeData.find(item => item.id === newId);
+        if (prevAnime) savedAnime.webScore = prevAnime.webScore;
         const existIdx = allAnimeData.findIndex(item => item.id === newId);
         if (existIdx >= 0) allAnimeData[existIdx] = savedAnime; else allAnimeData.push(savedAnime);
         await cacheSet(allAnimeData, cacheSavedAt || Date.now());

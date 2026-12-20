@@ -5,39 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>我的動漫紀錄</title>
     <!-- 🌟 改為 ?v=3 強制手機抓取最新的沒興趣標籤顏色 -->
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
     <header>
-        <h1>📺 我的動漫紀錄</h1>
-        
+        <div class="header-row">
+            <h1>📺 我的動漫紀錄</h1>
+            <div class="header-actions">
+                <button id="btn-add" class="action-btn add-btn">+ 新增動畫</button>
+            </div>
+        </div>
         <div class="controls-bar">
             <input type="text" id="search-input" placeholder="🔍 搜尋動畫名稱..." />
-            
             <select id="category-filter">
                 <option value="all">狀態：全部</option>
                 <option value="watched">已觀看</option>
                 <option value="unwatched">未觀看</option>
                 <option value="dropped">沒興趣</option>
             </select>
-            
             <select id="type-filter">
                 <option value="all">類型：全部</option>
                 <option value="single">單季</option>
                 <option value="multi">多季</option>
             </select>
-            
             <select id="sort-select">
                 <option value="newest">日期：新 → 舊</option>
                 <option value="oldest">日期：舊 → 新</option>
                 <option value="id_asc">編號：小 → 大</option>
                 <option value="id_desc">編號：大 → 小</option>
-                <option value="rating_desc">評分：高 → 低</option>
-                <option value="rating_asc">評分：低 → 高</option>
+                <option value="rating_desc">我的評分：高 → 低</option>
+                <option value="rating_asc">我的評分：低 → 高</option>
+                <option value="web_desc">網評：高 → 低</option>
             </select>
-
-            <button id="btn-add" class="action-btn add-btn">+ 新增動畫</button>
         </div>
     </header>
 
@@ -56,6 +56,7 @@
                     <p>狀態：<span id="modal-status" class="status-badge">--</span></p>
                     <p class="modal-meta">編號：<span id="modal-id">--</span> | 集數：<span id="modal-eps">--</span></p>
                     <p>上架日期：<span id="modal-date">--</span></p>
+                    <p id="modal-web-row">⭐ 網評：<span id="modal-web-score">--</span></p>
                     <p>備註：<span id="modal-note">--</span></p>
 
                     <div class="action-buttons">
@@ -144,6 +145,6 @@
         </div>
     </div>
 
-    <script type="module" src="script.js?v=2"></script>
+    <script type="module" src="script.js?v=3"></script>
 </body>
 </html>
