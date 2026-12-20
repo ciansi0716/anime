@@ -33,45 +33,92 @@ const detailModal = document.getElementById('detail-modal');
 const formModal = document.getElementById('form-modal');
 const animeForm = document.getElementById('anime-form');
 
-// --- 3. 抓取資料 ---
-async function fetchAnimeData() {
+// --- 3. 本機快取（減少 Firestore 全量讀取） ---
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 快取有效期 6 小時
+let cacheSavedAt = 0;
+
+function normalizeAnime(id, d) {
+    const rawStatus = String(d.watchStatus || "").trim().toUpperCase();
+    let status = 'unwatched';
+    let statusText = '未觀看';
+    if (rawStatus === 'TRUE' || rawStatus === 'WATCHED' || rawStatus === '已觀看') {
+        status = 'watched'; statusText = '已觀看';
+    } else if (rawStatus === 'DROPPED' || rawStatus === 'UNINTERESTED' || rawStatus === '沒興趣') {
+        status = 'dropped'; statusText = '沒興趣';
+    }
+    return {
+        id: id,
+        title: d.title || "",
+        date: d.date || "",
+        episodes: d.episodes || "",
+        rating: d.rating || "",
+        image: d.imageUrl || "",
+        note: d.notes || "",
+        status: status,
+        statusText: statusText,
+        type: d.animeType || 'single',
+    };
+}
+
+function idbOpen() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open('anime-cache', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function cacheGet() {
     try {
-        gridContainer.innerHTML = '<p class="loading-text">資料載入中，請稍候...</p>';
+        const dbCache = await idbOpen();
+        return await new Promise((resolve, reject) => {
+            const req = dbCache.transaction('kv').objectStore('kv').get('animes');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+        });
+    } catch (e) { console.log("快取讀取失敗", e); return null; }
+}
+async function cacheSet(data, savedAt) {
+    cacheSavedAt = savedAt;
+    try {
+        const dbCache = await idbOpen();
+        await new Promise((resolve, reject) => {
+            const tx = dbCache.transaction('kv', 'readwrite');
+            tx.objectStore('kv').put({ savedAt: savedAt, data: data }, 'animes');
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+        });
+    } catch (e) { console.log("快取寫入失敗", e); }
+}
+
+// --- 3b. 抓取資料（先用快取，過期或強制才全量讀 Firestore） ---
+async function fetchAnimeData(forceRefresh = false) {
+    const cached = await cacheGet();
+    if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
+        cacheSavedAt = cached.savedAt || 0;
+        if (!forceRefresh && (Date.now() - cacheSavedAt) < CACHE_TTL_MS) {
+            allAnimeData = cached.data;
+            applyFilterAndSort();
+            return;
+        }
+    }
+    try {
+        if (!cached) gridContainer.innerHTML = '<p class="loading-text">資料載入中，請稍候...</p>';
         const querySnapshot = await getDocs(collection(db, "animes"));
         allAnimeData = [];
         querySnapshot.forEach((docSnap) => {
-            const d = docSnap.data();
-            
-            // 🌟 判斷三種觀看狀態
-            const rawStatus = String(d.watchStatus || "").trim().toUpperCase();
-            let status = 'unwatched';
-            let statusText = '未觀看';
-
-            if (rawStatus === 'TRUE' || rawStatus === 'WATCHED' || rawStatus === '已觀看') {
-                status = 'watched';
-                statusText = '已觀看';
-            } else if (rawStatus === 'DROPPED' || rawStatus === 'UNINTERESTED' || rawStatus === '沒興趣') {
-                status = 'dropped';
-                statusText = '沒興趣';
-            }
-
-            allAnimeData.push({
-                id: docSnap.id,
-                title: d.title || "",
-                date: d.date || "",
-                episodes: d.episodes || "",
-                rating: d.rating || "",
-                image: d.imageUrl || "",
-                note: d.notes || "",
-                status: status,
-                statusText: statusText,
-                type: d.animeType || 'single',
-            });
+            allAnimeData.push(normalizeAnime(docSnap.id, docSnap.data()));
         });
-        applyFilterAndSort(); 
+        await cacheSet(allAnimeData, Date.now());
+        applyFilterAndSort();
     } catch (error) {
         console.error("Firebase 讀取錯誤:", error);
-        gridContainer.innerHTML = "<p>讀取失敗，請檢查網路或金鑰設定。</p>";
+        if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
+            allAnimeData = cached.data;
+            applyFilterAndSort();
+        } else {
+            gridContainer.innerHTML = "<p>讀取失敗，請檢查網路或金鑰設定。</p>";
+        }
     }
 }
 
@@ -268,7 +315,11 @@ animeForm.onsubmit = async (e) => {
 
         alert("儲存成功！");
         closeModal('form-modal');
-        fetchAnimeData();
+        const savedAnime = normalizeAnime(newId, firestoreData);
+        const existIdx = allAnimeData.findIndex(item => item.id === newId);
+        if (existIdx >= 0) allAnimeData[existIdx] = savedAnime; else allAnimeData.push(savedAnime);
+        await cacheSet(allAnimeData, cacheSavedAt || Date.now());
+        applyFilterAndSort();
     } catch (error) { 
         alert("錯誤：" + error.message); 
     } 
@@ -293,7 +344,9 @@ async function deleteAnime(anime) {
 
         alert("已刪除！");
         closeModal('detail-modal');
-        fetchAnimeData();
+        allAnimeData = allAnimeData.filter(item => item.id !== anime.id);
+        await cacheSet(allAnimeData, cacheSavedAt || Date.now());
+        applyFilterAndSort();
     } catch (error) { 
         alert("刪除失敗：" + error.message); 
     }
@@ -324,5 +377,19 @@ filterSelect.addEventListener('change', applyFilterAndSort);
 typeSelect.addEventListener('change', applyFilterAndSort);
 sortSelect.addEventListener('change', applyFilterAndSort);
 btnAdd.addEventListener('click', () => openEditForm(null));
+
+// 手動重新整理按鈕（強制全量重讀 Firestore 並更新快取）
+const btnRefresh = document.createElement('button');
+btnRefresh.id = 'btn-refresh';
+btnRefresh.innerText = '重新整理';
+btnRefresh.title = '重新從資料庫載入最新資料';
+btnRefresh.addEventListener('click', async () => {
+    btnRefresh.disabled = true;
+    btnRefresh.innerText = '更新中...';
+    await fetchAnimeData(true);
+    btnRefresh.disabled = false;
+    btnRefresh.innerText = '重新整理';
+});
+btnAdd.parentNode.insertBefore(btnRefresh, btnAdd.nextSibling);
 
 fetchAnimeData();
