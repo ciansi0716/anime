@@ -216,8 +216,10 @@ function rowHtml(anime, group, isRep, filtering) {
     // 預設收起：篩選/搜尋/選多季都不自動展開，只有使用者點「共N季」才展開
     const expanded = expandedSeries.has(group.key);
     return `
-        <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
-        <div class="score-bar">${escapeHtml(scoreDisplay(anime))}</div>
+        <div class="card-img-wrap">
+            <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
+            <div class="score-overlay">${escapeHtml(scoreDisplay(anime))}</div>
+        </div>
         <div class="row-info">
             <h3>${escapeHtml(anime.title)}${(isRep && group.members.length > 1 && group.members.every(m => m.status === 'watched')) ? ' <span style="font-size:11px;background:#16a34a;color:#fff;border-radius:999px;padding:2px 8px;vertical-align:middle;white-space:nowrap">全季已看完</span>' : ''}</h3>
             <p class="row-meta">${escapeHtml(anime.date || '')}</p>
