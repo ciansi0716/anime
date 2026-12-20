@@ -156,7 +156,7 @@ function applyFilterAndSort() {
 
     const passes = (item) => {
         if (keyword && !String(item.title).toLowerCase().includes(keyword)) return false;
-        if (category !== 'all' && item.status !== category) return false;
+        if (category !== 'all' && category !== 'all_watched' && item.status !== category) return false;
         if (type !== 'all' && item.type !== type) return false;
         return true;
     };
@@ -171,7 +171,13 @@ function applyFilterAndSort() {
     let groupList = [];
     for (const [key, members] of groups) {
         members.sort((a, b) => seasonNum(a) - seasonNum(b) || String(a.id).localeCompare(String(b.id)));
-        const matched = members.filter(passes);
+        let matched = members.filter(passes);
+        if (category === 'all_watched') {
+            // 全季看完：多季且每一季都已觀看才出現
+            const allWatched = members.length > 1 && members.every(m => m.status === 'watched');
+            if (!allWatched || matched.length === 0) continue;
+            matched = members;
+        }
         if (matched.length === 0) continue;
         groupList.push({ key, members, matched, rep: members[0] });
     }
@@ -209,7 +215,7 @@ function rowHtml(anime, group, isRep, filtering) {
     return `
         <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
         <div class="row-info">
-            <h3>${escapeHtml(anime.title)}</h3>
+            <h3>${escapeHtml(anime.title)}${(isRep && group.members.length > 1 && group.members.every(m => m.status === 'watched')) ? ' <span style="font-size:11px;background:#16a34a;color:#fff;border-radius:999px;padding:2px 8px;vertical-align:middle;white-space:nowrap">全季已看完</span>' : ''}</h3>
             <p class="row-meta">${escapeHtml(anime.date || '')}　${escapeHtml(scoreDisplay(anime))}</p>
             <div class="row-bottom">
                 <span class="status-badge ${anime.status}">${anime.statusText}</span>
