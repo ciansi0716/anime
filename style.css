@@ -401,3 +401,7 @@ html, body { touch-action: manipulation; }
 .form-row .eps { width:58px; }
 #form-date { min-width:0; font-size:.82rem; padding:7px 6px; }
 #form-id { min-width:0; font-size:.85rem; padding:7px 8px; }
+
+.detail-tags-2 { align-items:flex-start; }
+.detail-note-wrap { flex:1; min-width:0; font-size:1rem; color:#8a5a6d; overflow-wrap:anywhere; }
+#modal-note { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }
