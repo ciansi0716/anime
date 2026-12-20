@@ -317,10 +317,12 @@ function openDetailModal(anime) {
         anime.status = statusSelect.value;
         anime.statusText = map[anime.status][0];
         document.getElementById('modal-score').innerText = scoreDisplay(anime);
+        document.getElementById('modal-score-overlay').innerText = scoreDisplay(anime);
         await saveAnimeFields(anime, { watchStatus: map[anime.status][1] });
     };
     document.getElementById('modal-eps').innerText = anime.episodes ? anime.episodes + '集' : '--集';
     document.getElementById('modal-score').innerText = scoreDisplay(anime);
+    document.getElementById('modal-score-overlay').innerText = scoreDisplay(anime);
     document.getElementById('modal-date').innerText = anime.date;
     document.getElementById('modal-note').innerText = anime.note || "";
 

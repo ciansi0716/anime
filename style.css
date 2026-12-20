@@ -405,3 +405,10 @@ html, body { touch-action: manipulation; }
 .detail-tags-2 { align-items:flex-start; }
 .detail-note-wrap { flex:1; min-width:0; font-size:1rem; color:#8a5a6d; overflow-wrap:anywhere; }
 #modal-note { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }
+
+/* 2026-12-21 詳細頁圖片1:1、右下星星、備註粉底圓角 */
+.detail-hero { aspect-ratio:1/1; max-height:62vh; }
+.detail-hero .score-overlay { z-index:2; }
+.detail-note-wrap { background:#fff5f7; border-radius:14px; padding:10px 12px; font-size:.92rem; }
+#modal-note { border:none; background:transparent; border-radius:0; padding:0; min-width:70px; outline:none; }
+#modal-note:focus { background:rgba(255,255,255,.7); border-radius:8px; padding:1px 6px; }
