@@ -204,8 +204,8 @@ function applyFilterAndSort() {
 function rowHtml(anime, group, isRep, filtering) {
     const displayImg = anime.image ? anime.image : defaultImg;
     const showExpand = isRep && group.members.length > 1;
-    const autoExpand = filtering && group.matched.some(m => m.id !== group.rep.id);
-    const expanded = expandedSeries.has(group.key) || autoExpand;
+    // 預設收起：篩選/搜尋/選多季都不自動展開，只有使用者點「共N季」才展開
+    const expanded = expandedSeries.has(group.key);
     return `
         <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
         <div class="row-info">
@@ -226,8 +226,7 @@ function renderAnime(groupList, filtering) {
     }
     const frag = document.createDocumentFragment();
     for (const group of groupList) {
-        const autoExpand = filtering && group.matched.some(m => m.id !== group.rep.id);
-        const expanded = expandedSeries.has(group.key) || autoExpand;
+        const expanded = expandedSeries.has(group.key);
         const card = document.createElement('div');
         card.className = 'anime-row';
         card.innerHTML = rowHtml(group.rep, group, true, filtering);
@@ -461,9 +460,11 @@ window.onclick = (e) => {
     }
 }
 
-searchInput.addEventListener('input', applyFilterAndSort);
-filterSelect.addEventListener('change', applyFilterAndSort);
-typeSelect.addEventListener('change', applyFilterAndSort);
+// 搜尋/篩選/類型改變時，系列回到預設收起
+const resetExpandAndApply = () => { expandedSeries.clear(); applyFilterAndSort(); };
+searchInput.addEventListener('input', resetExpandAndApply);
+filterSelect.addEventListener('change', resetExpandAndApply);
+typeSelect.addEventListener('change', resetExpandAndApply);
 sortSelect.addEventListener('change', applyFilterAndSort);
 btnAdd.addEventListener('click', () => openEditForm(null));
 
