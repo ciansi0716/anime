@@ -38,10 +38,10 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 快取有效期 6 小時
 let cacheSavedAt = 0;
 
 function normalizeAnime(id, d) {
-    const rawStatus = String(d.watchStatus || "").trim().toUpperCase();
+    const rawStatus = String(d.watchStatus ?? d.status ?? d.watched ?? "").trim().toUpperCase();
     let status = 'unwatched';
     let statusText = '未觀看';
-    if (rawStatus === 'TRUE' || rawStatus === 'WATCHED' || rawStatus === '已觀看') {
+    if (['TRUE','WATCHED','已觀看','已看完','全看完','看完'].includes(rawStatus)) {
         status = 'watched'; statusText = '已觀看';
     } else if (rawStatus === 'DROPPED' || rawStatus === 'UNINTERESTED' || rawStatus === '沒興趣') {
         status = 'dropped'; statusText = '沒興趣';
@@ -52,7 +52,7 @@ function normalizeAnime(id, d) {
         date: d.date || "",
         episodes: d.episodes || "",
         rating: d.rating || "",
-        image: d.imageUrl || "",
+        image: d.imageUrl || d.image || "",
         note: d.notes || "",
         status: status,
         statusText: statusText,
@@ -97,7 +97,10 @@ async function fetchAnimeData(forceRefresh = false) {
     const cached = await cacheGet();
     if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
         cacheSavedAt = cached.savedAt || 0;
-        if (!forceRefresh && (Date.now() - cacheSavedAt) < CACHE_TTL_MS) {
+        const blankImg = cached.data.filter(x => !x.image).length;
+        const marked = cached.data.filter(x => x.status === 'watched' || x.status === 'dropped').length;
+        const cacheStaleBad = marked === 0 || blankImg > cached.data.length * 0.05;
+        if (!forceRefresh && !cacheStaleBad && (Date.now() - cacheSavedAt) < CACHE_TTL_MS) {
             allAnimeData = cached.data;
             applyFilterAndSort();
             return;
@@ -217,7 +220,7 @@ function rowHtml(anime, group, isRep, filtering) {
     const expanded = expandedSeries.has(group.key);
     return `
         <div class="card-img-wrap">
-            <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
+            <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy" referrerpolicy="no-referrer">
             <div class="score-overlay">${escapeHtml(scoreDisplay(anime))}</div>
         </div>
         <div class="row-info">
