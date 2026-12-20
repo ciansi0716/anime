@@ -1,10 +1,14 @@
-body { font-family: 'Microsoft JhengHei', sans-serif; background-color: #f4f4f9; margin: 0; padding: 20px; color: #333; }
-header { text-align: center; margin-bottom: 30px; }
-.controls-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-#search-input { padding: 10px; border: 1px solid #ddd; border-radius: 5px; width: 220px; font-size: 1rem; }
+body { font-family: 'Microsoft JhengHei', sans-serif; background-color: #f4f4f9; margin: 0; padding: 10px 16px; color: #333; }
+header { text-align: center; margin-bottom: 10px; }
+header h1 { font-size: 1.4rem; margin: 4px 0 8px; }
+.controls-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; max-width: 960px; margin-left: auto; margin-right: auto; }
+#search-input { padding: 6px 8px; border: 1px solid #ddd; border-radius: 5px; width: 200px; font-size: 0.9rem; height: 34px; box-sizing: border-box; }
+.controls-bar select { padding: 6px 4px; border-radius: 5px; border: 1px solid #ddd; background: white; font-size: 0.9rem; height: 34px; box-sizing: border-box; }
 select { padding: 10px; border-radius: 5px; border: 1px solid #ddd; background: white; font-size: 1rem; }
 .action-btn { border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; color: white; transition: opacity 0.2s; font-size: 1rem; }
-.action-btn:hover { opacity: 0.8; }
+.controls-bar .action-btn, #btn-refresh { padding: 6px 12px; font-size: 0.9rem; height: 34px; box-sizing: border-box; }
+#btn-refresh { border: 1px solid #ccc; border-radius: 5px; background: #fff; color: #333; cursor: pointer; font-weight: bold; }
+.action-btn:hover, #btn-refresh:hover { opacity: 0.8; }
 .add-btn { background-color: #28a745; }
 .edit-btn { background-color: #ffc107; color: #333; margin-right: 10px; }
 .delete-btn { background-color: #dc3545; }
@@ -95,5 +99,12 @@ select { padding: 10px; border-radius: 5px; border: 1px solid #ddd; background: 
         grid-template-columns: repeat(3, 1fr); /* 強制一行 3 欄 */
         gap: 8px; /* 稍微縮小卡片之間的空隙，避免太擠 */
     } 
-    .card-info { padding: 6px; } 
+    .card-info { padding: 6px; }
+    header h1 { font-size: 1.15rem; margin: 2px 0 6px; }
+    header { margin-bottom: 8px; }
+    .controls-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    #search-input { grid-column: 1 / -1; width: 100%; height: 32px; font-size: 0.9rem; }
+    .controls-bar select { width: 100%; min-width: 0; height: 32px; font-size: 0.82rem; padding: 4px 2px; }
+    .controls-bar .action-btn, #btn-refresh { height: 32px; font-size: 0.88rem; padding: 4px 6px; }
+    #btn-add { grid-column: span 2; }
 }
