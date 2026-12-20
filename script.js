@@ -217,9 +217,10 @@ function rowHtml(anime, group, isRep, filtering) {
     const expanded = expandedSeries.has(group.key);
     return `
         <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy">
+        <div class="score-bar">${escapeHtml(scoreDisplay(anime))}</div>
         <div class="row-info">
             <h3>${escapeHtml(anime.title)}${(isRep && group.members.length > 1 && group.members.every(m => m.status === 'watched')) ? ' <span style="font-size:11px;background:#16a34a;color:#fff;border-radius:999px;padding:2px 8px;vertical-align:middle;white-space:nowrap">全季已看完</span>' : ''}</h3>
-            <p class="row-meta">${escapeHtml(anime.date || '')}　${escapeHtml(scoreDisplay(anime))}</p>
+            <p class="row-meta">${escapeHtml(anime.date || '')}</p>
             <div class="row-bottom">
                 <span class="status-badge ${anime.status}">${anime.statusText}</span>
                 ${showExpand ? `<button type="button" class="expand-btn" data-series="${escapeHtml(group.key)}" aria-expanded="${expanded}">共${group.members.length}季 ${expanded ? '∧' : '∨'}</button>` : ''}
@@ -227,41 +228,79 @@ function rowHtml(anime, group, isRep, filtering) {
         </div>`;
 }
 
+// 目前畫面上的系列資料（供展開/收起時局部增刪卡片，不整頁重繪）
+let renderedGroups = new Map();
+let renderedFiltering = false;
+
+function seasonCards(group) {
+    // 展開：其他季由上到下少到多；篩選中只顯示符合的季（外加第一季代表列）
+    const others = group.members.slice(1).filter(m => !renderedFiltering || group.matched.includes(m));
+    return others.map(m => {
+        const sub = document.createElement('div');
+        sub.className = 'anime-row season-row';
+        sub.dataset.seasonOf = group.key;
+        sub.dataset.animeId = m.id;
+        sub.innerHTML = rowHtml(m, group, false, renderedFiltering);
+        return sub;
+    });
+}
+
 function renderAnime(groupList, filtering) {
     gridContainer.innerHTML = '';
+    renderedGroups = new Map(groupList.map(g => [g.key, g]));
+    renderedFiltering = filtering;
     if (groupList.length === 0) {
         gridContainer.innerHTML = "<p style='text-align:center;'>沒有符合條件的動畫。</p>";
         return;
     }
     const frag = document.createDocumentFragment();
     for (const group of groupList) {
-        const expanded = expandedSeries.has(group.key);
         const card = document.createElement('div');
         card.className = 'anime-row';
+        card.dataset.series = group.key;
+        card.dataset.animeId = group.rep.id;
         card.innerHTML = rowHtml(group.rep, group, true, filtering);
-        card.addEventListener('click', (e) => { if (e.target.closest('.expand-btn')) return; openDetailModal(group.rep); });
-        const btn = card.querySelector('.expand-btn');
-        if (btn) btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (expandedSeries.has(group.key)) expandedSeries.delete(group.key);
-            else expandedSeries.add(group.key);
-            applyFilterAndSort();
-        });
         frag.appendChild(card);
-        if (expanded && group.members.length > 1) {
-            // 展開：其他季由上到下少到多；篩選中只顯示符合的季（外加第一季代表列）
-            const others = group.members.slice(1).filter(m => !filtering || group.matched.includes(m));
-            for (const m of others) {
-                const sub = document.createElement('div');
-                sub.className = 'anime-row season-row';
-                sub.innerHTML = rowHtml(m, group, false, filtering);
-                sub.addEventListener('click', () => openDetailModal(m));
-                frag.appendChild(sub);
-            }
+        if (expandedSeries.has(group.key) && group.members.length > 1) {
+            for (const sub of seasonCards(group)) frag.appendChild(sub);
         }
     }
     gridContainer.appendChild(frag);
 }
+
+// 展開/收起與卡片點擊：統一用事件委派綁在容器上，
+// 重繪後不用重新綁定，也不會被卡片點擊攔截；
+// 展開/收起只局部增刪該系列的季卡片，不整頁重繪、不跳捲動位置。
+gridContainer.addEventListener('click', (e) => {
+    const btn = e.target.closest('.expand-btn');
+    if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const key = btn.dataset.series;
+        const group = renderedGroups.get(key);
+        if (!group) return;
+        const repCard = btn.closest('.anime-row');
+        if (expandedSeries.has(key)) {
+            expandedSeries.delete(key);
+            gridContainer.querySelectorAll(`.season-row[data-season-of="${CSS.escape(key)}"]`).forEach(el => el.remove());
+            btn.textContent = `共${group.members.length}季 ∨`;
+            btn.setAttribute('aria-expanded', 'false');
+        } else {
+            expandedSeries.add(key);
+            let anchor = repCard;
+            for (const sub of seasonCards(group)) { anchor.after(sub); anchor = sub; }
+            btn.textContent = `共${group.members.length}季 ∧`;
+            btn.setAttribute('aria-expanded', 'true');
+        }
+        return;
+    }
+    const card = e.target.closest('.anime-row');
+    if (!card) return;
+    const group = renderedGroups.get(card.dataset.series || card.dataset.seasonOf);
+    if (!group) return;
+    const anime = group.members.find(m => String(m.id) === card.dataset.animeId) || group.rep;
+    openDetailModal(anime);
+});
 
 // --- 6. 詳細彈窗 ---
 function openDetailModal(anime) {
