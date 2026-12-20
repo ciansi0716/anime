@@ -187,9 +187,10 @@ function applyFilterAndSort() {
         if (sortType === 'rating_desc') return Math.max(...B.map(i => Number(i.rating) || 0)) - Math.max(...A.map(i => Number(i.rating) || 0));
         if (sortType === 'rating_asc') return Math.max(...A.map(i => Number(i.rating) || 0)) - Math.max(...B.map(i => Number(i.rating) || 0));
         if (sortType === 'web_desc') {
-            // 網評排序：用網評分數排（已觀看不顯示網評但仍參與排序），沒分數排最後
-            const wa = Math.max(...A.map(i => (i.webScore === null || isNaN(i.webScore)) ? -1 : i.webScore));
-            const wb = Math.max(...B.map(i => (i.webScore === null || isNaN(i.webScore)) ? -1 : i.webScore));
+            // 網評排序：以畫面顯示的代表列（第一季）網評為準高→低，
+            // 與列表上看到的分數一致（已觀看不顯示網評但仍用其網評排序），沒分數排最後
+            const wa = (ga.rep.webScore === null || ga.rep.webScore === undefined || isNaN(ga.rep.webScore)) ? -1 : ga.rep.webScore;
+            const wb = (gb.rep.webScore === null || gb.rep.webScore === undefined || isNaN(gb.rep.webScore)) ? -1 : gb.rep.webScore;
             return wb - wa;
         }
         return 0;
