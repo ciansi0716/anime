@@ -159,7 +159,7 @@ function applyFilterAndSort() {
 
     const passes = (item) => {
         if (keyword && !String(item.title).toLowerCase().includes(keyword)) return false;
-        if (category !== 'all' && category !== 'all_watched' && category !== 'partial_unwatched' && item.status !== category) return false;
+        if (category !== 'all' && category !== 'partial_watched' && item.status !== category) return false;
         if (type !== 'all' && item.type !== type) return false;
         return true;
     };
@@ -175,14 +175,8 @@ function applyFilterAndSort() {
     for (const [key, members] of groups) {
         members.sort((a, b) => seasonNum(a) - seasonNum(b) || String(a.id).localeCompare(String(b.id)));
         let matched = members.filter(passes);
-        if (category === 'all_watched') {
-            // 全季看完：多季且每一季都已觀看才出現
-            const allWatched = members.length > 1 && members.every(m => m.status === 'watched');
-            if (!allWatched || matched.length === 0) continue;
-            matched = members;
-        }
-        if (category === 'partial_unwatched') {
-            // 部分未看完：多季中至少一季已觀看、至少一季未觀看
+        if (category === 'partial_watched') {
+            // 部分看完：多季中至少一季已觀看、至少一季未觀看
             const partial = members.length > 1 && members.some(m => m.status === 'watched') && members.some(m => m.status === 'unwatched');
             if (!partial || matched.length === 0) continue;
             matched = members;
