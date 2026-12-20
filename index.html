@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -59,19 +59,23 @@
             <div class="detail-hero">
                 <img id="modal-img" src="" alt="封面圖">
                 <span class="close-btn" onclick="closeModal('detail-modal')">&times;</span>
-                <h2 id="modal-title">標題</h2>
-                <div id="modal-score-overlay" class="score-overlay"></div>
+<h2 id="modal-title" contenteditable="true" spellcheck="false" title="點一下直接改名稱">標題</h2>
             </div>
             <div class="detail-body">
                 <div class="detail-tags">
-                    <span id="modal-status" class="status-badge">--</span>
-                    <span class="detail-tag" id="modal-date">--</span>
+                    <select id="modal-status" aria-label="狀態">
+                        <option value="unwatched">⚪未觀看</option>
+                        <option value="watched">🟢已觀看</option>
+                        <option value="dropped">🟠沒興趣</option>
+                    </select>
                     <span class="detail-tag" id="modal-eps">--</span>
+                    <span class="detail-tag" id="modal-date">--</span>
                     <button id="btn-edit" type="button" title="修改">✏️</button>
                 </div>
-                <p class="detail-sub">編號 <span id="modal-id">--</span>　<span id="modal-rating"></span></p>
-                <p id="modal-web-row" class="detail-sub">⭐ 網評：<span id="modal-web-score">--</span></p>
-                <p class="detail-sub">備註：<span id="modal-note">--</span></p>
+                <div class="detail-tags detail-tags-2">
+                    <span class="detail-tag" id="modal-score">⭐—</span>
+                </div>
+                <p class="detail-sub">備註：<span id="modal-note" contenteditable="true" spellcheck="false" title="點一下直接打字"></span></p>
                 <div id="related-series-area" style="display:none;">
                     <h4>🎀 同系列作品</h4>
                     <div id="related-list" class="related-list"></div>

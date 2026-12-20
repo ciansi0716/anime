@@ -310,28 +310,43 @@ function openDetailModal(anime) {
     const imgEl = document.getElementById('modal-img');
     imgEl.src = anime.image ? anime.image : defaultImg;
     imgEl.onerror = function() { this.src = defaultImg; };
-    document.getElementById('modal-rating').innerHTML = getStarString(anime.rating);
-    const statusSpan = document.getElementById('modal-status');
-    statusSpan.innerText = anime.statusText;
-    statusSpan.className = `status-badge ${anime.status}`;
-    document.getElementById('modal-id').innerText = anime.id;
+    const statusSelect = document.getElementById('modal-status');
+    statusSelect.value = anime.status;
+    statusSelect.onchange = async () => {
+        const map = { watched:['已觀看','TRUE'], unwatched:['未觀看','FALSE'], dropped:['沒興趣','沒興趣'] };
+        anime.status = statusSelect.value;
+        anime.statusText = map[anime.status][0];
+        document.getElementById('modal-score').innerText = scoreDisplay(anime);
+        await saveAnimeFields(anime, { watchStatus: map[anime.status][1] });
+    };
     document.getElementById('modal-eps').innerText = anime.episodes ? anime.episodes + '集' : '--集';
-    document.getElementById('modal-score-overlay').innerText = scoreDisplay(anime);
+    document.getElementById('modal-score').innerText = scoreDisplay(anime);
     document.getElementById('modal-date').innerText = anime.date;
-    document.getElementById('modal-note').innerText = anime.note || "無";
-    const webRow = document.getElementById('modal-web-row');
-    if (anime.status === 'watched') { webRow.style.display = 'none'; }
-    else {
-        webRow.style.display = '';
-        document.getElementById('modal-web-score').innerText =
-            (anime.webScore !== null && anime.webScore !== undefined && !isNaN(anime.webScore)) ? Number(anime.webScore).toFixed(1) + '（Bangumi）' : '—';
-    }
+    document.getElementById('modal-note').innerText = anime.note || "";
 
     let searchTitle = anime.title.replace(/[\(（].*$/, '').trim();
     const encoded = encodeURIComponent(searchTitle);
     document.getElementById('link-bahamut').href = `https://ani.gamer.com.tw/search.php?keyword=${encoded}`;
     document.getElementById('link-bilibili').href = `https://search.bilibili.com/all?keyword=${encoded}`;
     document.getElementById('link-google').href = `https://www.google.com/search?q=${encoded}`;
+
+    const titleEl = document.getElementById('modal-title');
+    titleEl.onblur = async () => {
+        const v = titleEl.innerText.trim();
+        if (!v || v === anime.title) { titleEl.innerText = anime.title; return; }
+        anime.title = v;
+        await saveAnimeFields(anime, { title: v });
+        openDetailModal(anime);
+    };
+    titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); titleEl.blur(); } };
+    const noteEl = document.getElementById('modal-note');
+    noteEl.onblur = async () => {
+        const v = noteEl.innerText.trim();
+        if (v === (anime.note || "")) return;
+        anime.note = v;
+        await saveAnimeFields(anime, { notes: v });
+    };
+    noteEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); noteEl.blur(); } };
 
     document.getElementById('btn-edit').onclick = () => openEditForm(anime);
 
@@ -360,6 +375,25 @@ function openDetailModal(anime) {
 
     detailModal.style.display = "block";
     document.body.style.overflow = "hidden";
+}
+
+
+// 詳細頁直接編輯儲存（Firestore merge + 同步試算表，不跳警告框）
+async function saveAnimeFields(anime, changes) {
+    const watchStatusValue = anime.status === 'watched' ? 'TRUE' : (anime.status === 'dropped' ? '沒興趣' : 'FALSE');
+    const data = {
+        id: anime.id, title: anime.title, date: anime.date || '', episodes: anime.episodes || '',
+        rating: anime.rating || '', imageUrl: anime.image || '', notes: anime.note || '',
+        watchStatus: watchStatusValue, animeType: anime.type || 'single', ...changes
+    };
+    try {
+        await setDoc(doc(db, "animes", anime.id), data, { merge: true });
+        if (gasApiUrl) fetch(gasApiUrl, { method:'POST', body: JSON.stringify({ ...data, action:'edit' }), mode:'no-cors' }).catch(()=>{});
+        const idx = allAnimeData.findIndex(i => i.id === anime.id);
+        if (idx >= 0) allAnimeData[idx] = anime;
+        await cacheSet(allAnimeData, cacheSavedAt || Date.now());
+        applyFilterAndSort();
+    } catch (e) { console.error("直接編輯儲存失敗", e); }
 }
 
 // --- 7. 新增/修改表單 ---
@@ -410,7 +444,6 @@ function openEditForm(anime = null) {
 // --- 8. 提交寫入 Firebase 與 同步試算表 ---
 animeForm.onsubmit = async (e) => {
     e.preventDefault();
-    if(!confirm("確定要儲存變更嗎？")) return;
 
     const btn = document.querySelector('.submit-btn');
     const originalText = btn.innerText;
@@ -451,7 +484,6 @@ animeForm.onsubmit = async (e) => {
             }).catch(err => console.log("備份至試算表失敗", err));
         }
 
-        alert("儲存成功！");
         closeModal('form-modal');
         const savedAnime = normalizeAnime(newId, firestoreData);
         const prevAnime = allAnimeData.find(item => item.id === newId);
