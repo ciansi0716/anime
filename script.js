@@ -146,14 +146,23 @@ function scoreDisplay(item, full = false) {
     if (item.status === 'watched') {
         const r = Number(item.rating);
         const icon = r >= 4 ? '🩷' : r === 3 ? '🧡' : r >= 1 ? '❌' : '';
-        if (full) return r ? `${icon}${r}` : '—';
-        return r ? `${icon}${r}` : '—';
+        return r ? `${icon}${r}` : '';
     }
     const has = item.webScore !== null && item.webScore !== undefined && item.webScore !== '' && !isNaN(item.webScore);
-    if (full) return has ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : '⭐網評 —';
-    return has ? `⭐${Number(item.webScore).toFixed(1)}` : '⭐—';
+    if (!has) return '';
+    return full ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : `⭐${Number(item.webScore).toFixed(1)}`;
 }
 
+// 詳細頁分數：沒分數就空白並隱藏標籤/疊圖，不顯示—
+function updateModalScore(anime) {
+    const txt = scoreDisplay(anime);
+    ['modal-score', 'modal-score-overlay'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = txt;
+        el.style.display = txt ? '' : 'none';
+    });
+}
 function applyFilterAndSort() {
     const keyword = searchInput.value.toLowerCase().trim();
     const category = filterSelect.value;
@@ -331,13 +340,11 @@ function openDetailModalInner(anime) {
         const map = { watched:['已觀看','TRUE'], unwatched:['未觀看','FALSE'], dropped:['沒興趣','沒興趣'] };
         anime.status = statusSelect.value;
         anime.statusText = map[anime.status][0];
-        setText('modal-score', scoreDisplay(anime));
-        setText('modal-score-overlay', scoreDisplay(anime));
+        updateModalScore(anime);
         await saveAnimeFields(anime, { watchStatus: map[anime.status][1] });
     }; }
     setText('modal-eps', anime.episodes ? anime.episodes + '集' : '--集');
-    setText('modal-score', scoreDisplay(anime));
-    setText('modal-score-overlay', scoreDisplay(anime));
+    updateModalScore(anime);
     setText('modal-date', anime.date);
     setText('modal-note', anime.note || "");
 
@@ -383,7 +390,7 @@ function openDetailModalInner(anime) {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
                 btn.className = isCurrent ? 'related-item current' : 'related-item';
-                btn.innerHTML = `<span class="related-title">${escapeHtml(item.title)}</span><span class="related-right"><span class="related-score">${escapeHtml(scoreDisplay(item))}</span><span class="status-badge ${item.status}">${escapeHtml(item.statusText)}</span></span>`;
+                btn.innerHTML = `<span class="related-title">${escapeHtml(item.title)}</span><span class="related-right">${scoreDisplay(item) ? `<span class="related-score">${escapeHtml(scoreDisplay(item))}</span>` : ''}<span class="status-badge ${item.status}">${escapeHtml(item.statusText)}</span></span>`;
                 if (!isCurrent) btn.onclick = () => openDetailModal(item);
                 relatedList.appendChild(btn);
             });
