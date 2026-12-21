@@ -216,13 +216,18 @@ function applyFilterAndSort() {
 // --- 5. 渲染橫排明細 ---
 function rowHtml(anime, group, isRep, filtering) {
     const displayImg = anime.image ? anime.image : defaultImg;
+    // 排序選「我的評分」時：有評分顯示自己的，沒評分右下空白（不顯示網評，避免搞混）
+    const ratingSort = sortSelect.value === 'rating_desc' || sortSelect.value === 'rating_asc';
+    const cardScore = ratingSort
+        ? (Number(anime.rating) ? scoreDisplay({ ...anime, status: 'watched' }) : '')
+        : scoreDisplay(anime);
     const showExpand = isRep && group.members.length > 1;
     // 預設收起：篩選/搜尋/選多季都不自動展開，只有使用者點「共N季」才展開
     const expanded = expandedSeries.has(group.key);
     return `
         <div class="card-img-wrap">
             <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy" referrerpolicy="no-referrer">
-            <div class="score-overlay">${escapeHtml(scoreDisplay(anime))}</div>
+            ${cardScore ? `<div class="score-overlay">${escapeHtml(cardScore)}</div>` : ''}
         </div>
         <div class="row-info">
             <h3>${escapeHtml(anime.title)}</h3>
