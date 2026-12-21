@@ -1,6 +1,6 @@
 // === 1. 引入 Firebase SDK ===
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, query, where, orderBy, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, query, where, orderBy, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-firestore.js";
 
 // === 2. 你的 Firebase 專案金鑰配置 ===
 const firebaseConfig = {
@@ -184,7 +184,7 @@ async function fetchAnimeData(forceRefresh = false) {
         gridContainer.innerHTML = '<p class="loading-text">資料載入中，請稍候...</p>';
         const querySnapshot = await getDocs(collection(db, "animes"));
         allAnimeData = [];
-        querySnapshot.forEach(d => allAnimeData.push(normalizeAnime(d.id, d.data())));
+        querySnapshot.forEach(d => { if (d.data().deleted !== true) allAnimeData.push(normalizeAnime(d.id, d.data())); });
         lastSyncAt = Date.now(); lastCheckAt = Date.now();
         setSyncOk();
         await cacheSet(allAnimeData, Date.now());
@@ -207,7 +207,7 @@ async function cleanupExtraIds() {
         const res = await fetch(gasApiUrl + '?action=listIds');
         const data = await res.json();
         if (!data || data.ok !== true || !Array.isArray(data.ids)) throw new Error('試算表清單格式錯誤');
-        sheetIds = new Set(data.ids.map(x => String(x).trim()).filter(Boolean));
+        sheetIds = new Set(data.ids.map(x => String(x).trim()).filter(x => /^\d{4}-\d{2}$/.test(x)));
     } catch (e) {
         console.error("整理刪除失敗，讀不到試算表清單", e);
         cleanupMsg = '整理刪除失敗：讀不到試算表清單';
@@ -224,11 +224,6 @@ async function cleanupExtraIds() {
     // updatedAt 不明或剛新增（10 分鐘內）的先不刪，避免網站新增還沒同步到試算表就被誤刪
     const extras = allAnimeData.filter(item =>
         !sheetIds.has(String(item.id)) && item.updatedAt && (now - item.updatedAt > 10 * 60 * 1000));
-    if (!extras.length) {
-        cleanupMsg = '整理刪除：沒有多餘資料';
-        updateSyncUI();
-        return;
-    }
     if (extras.length > 50) {
         cleanupMsg = `整理刪除取消：多出 ${extras.length} 筆太多，請先確認試算表`;
         updateSyncUI();
@@ -244,12 +239,32 @@ async function cleanupExtraIds() {
     if (deletedIds.length) {
         const delSet = new Set(deletedIds);
         allAnimeData = allAnimeData.filter(item => !delSet.has(item.id));
+    }
+    // 補回快取缺少的 ID：增量同步只抓 updatedAt 之後的變更，
+    // 快取若缺舊文件（例如改編號後舊時間戳）永遠補不回，重新同步時逐筆抓回
+    const cacheIds = new Set(allAnimeData.map(item => String(item.id)));
+    const missingIds = [...sheetIds].filter(id => !cacheIds.has(id));
+    const addedIds = [];
+    if (missingIds.length && missingIds.length <= 300) {
+        for (const id of missingIds) {
+            try {
+                const snap = await getDoc(doc(db, "animes", id));
+                if (snap.exists() && snap.data().deleted !== true) {
+                    allAnimeData.push(normalizeAnime(snap.id, snap.data()));
+                    addedIds.push(id);
+                }
+            } catch (e) { console.error("補回缺少資料失敗", id, e); }
+        }
+    }
+    if (deletedIds.length || addedIds.length) {
         await cacheSet(allAnimeData, Date.now());
         applyFilterAndSort();
     }
-    cleanupMsg = deletedIds.length
-        ? `整理刪除：已刪 ${deletedIds.length} 筆（${deletedIds.join('、')}）`
-        : '整理刪除失敗';
+    const parts = [];
+    parts.push(deletedIds.length ? `整理刪除：已刪 ${deletedIds.length} 筆（${deletedIds.join('、')}）` : '整理刪除：沒有多餘資料');
+    if (addedIds.length) parts.push(`補回缺少 ${addedIds.length} 筆（${addedIds.join('、')}）`);
+    else if (missingIds.length > 300) parts.push(`缺少 ${missingIds.length} 筆太多，未自動補回`);
+    cleanupMsg = parts.join('；');
     updateSyncUI();
 }
 
@@ -359,7 +374,8 @@ function applyFilterAndSort() {
             if (finishedFilter !== 'unfinished') matched = members;
         }
         if (matched.length === 0) continue;
-        groupList.push({ key, members, matched, rep: members[0] });
+        const rep = members.reduce((a, b) => seasonNum(b) < seasonNum(a) ? b : a, members[0]);
+        groupList.push({ key, members, matched, rep });
     }
 
     const dateVal = (item) => { const t = item.date ? new Date(item.date).getTime() : NaN; return isNaN(t) ? null : t; };
@@ -424,7 +440,7 @@ let renderedFiltering = false;
 
 function seasonCards(group) {
     // 展開：其他季由上到下少到多；篩選中只顯示符合的季（外加第一季代表列）
-    const others = group.members.slice(1).filter(m => !renderedFiltering || group.matched.includes(m));
+    const others = group.members.filter(m => m !== group.rep && (!renderedFiltering || group.matched.includes(m)));
     return others.map(m => {
         const sub = document.createElement('div');
         sub.className = 'anime-row season-row';
