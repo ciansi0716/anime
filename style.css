@@ -463,3 +463,8 @@ html, body { touch-action: manipulation; }
   .zoom-control span { min-width:40px; }
   .zoom-control button { width:26px; }
 }
+/* 新增按鈕跟搜尋同行 */
+.search-row .add-btn { flex:none; height:36px; padding:6px 10px; font-size:.82rem; white-space:nowrap; box-sizing:border-box; }
+@media (max-width:600px){
+  .search-row .add-btn { padding:6px 8px; }
+}
