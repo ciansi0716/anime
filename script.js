@@ -26,6 +26,7 @@ let currentFilteredData = [];
 const gridContainer = document.getElementById('anime-grid');
 const filterSelect = document.getElementById('category-filter');
 const typeSelect = document.getElementById('type-filter');
+const finishedSelect = document.getElementById('finished-filter');
 const sortSelect = document.getElementById('sort-select');
 const searchInput = document.getElementById('search-input');
 const btnAdd = document.getElementById('btn-add');
@@ -36,6 +37,22 @@ const animeForm = document.getElementById('anime-form');
 // --- 3. 本機快取（減少 Firestore 全量讀取） ---
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 快取有效期 6 小時
 let cacheSavedAt = 0;
+
+// 完結狀態：讀 finished 欄位；true=已完結、false=未完結、沒資料=null（不顯示標籤）
+function normalizeFinished(v) {
+    if (v === true || v === 1) return true;
+    if (v === false || v === 0) return false;
+    const s = String(v ?? '').trim().toLowerCase();
+    if (['true','1','已完結','完結','finished','completed','complete','done'].includes(s)) return true;
+    if (['false','0','未完結','播出中','airing','ongoing','not_finished','unfinished'].includes(s)) return false;
+    return null;
+}
+function finishedBadgeHtml(item, inline = false) {
+    if (item.finished === null || item.finished === undefined) return '';
+    const cls = item.finished ? 'finished' : 'unfinished';
+    const label = item.finished ? '已完結' : '未完結';
+    return `<span class="finished-badge${inline ? ' inline' : ''} ${cls}">${label}</span>`;
+}
 
 function normalizeAnime(id, d) {
     const rawStatus = String(d.watchStatus ?? d.status ?? d.watched ?? "").trim().toUpperCase();
@@ -58,6 +75,7 @@ function normalizeAnime(id, d) {
         statusText: statusText,
         type: d.animeType || 'single',
         webScore: (d.webScore === undefined || d.webScore === null || d.webScore === '') ? null : Number(d.webScore),
+        finished: normalizeFinished(d.finished),
     };
 }
 
@@ -167,13 +185,17 @@ function applyFilterAndSort() {
     const keyword = searchInput.value.toLowerCase().trim();
     const category = filterSelect.value;
     const type = typeSelect.value;
+    const finishedFilter = finishedSelect ? finishedSelect.value : 'all';
     const sortType = sortSelect.value;
-    const filtering = !!(keyword || category !== 'all' || type !== 'all');
+    const filtering = !!(keyword || category !== 'all' || type !== 'all' || finishedFilter !== 'all');
 
     const passes = (item) => {
         if (keyword && !String(item.title).toLowerCase().includes(keyword)) return false;
         if (category !== 'all' && category !== 'partial_watched' && item.status !== category) return false;
         if (type !== 'all' && item.type !== type) return false;
+        if (finishedFilter === 'finished' && item.finished !== true) return false;
+        if (finishedFilter === 'unfinished' && item.finished !== false) return false;
+        if (finishedFilter === 'unknown' && item.finished !== null && item.finished !== undefined) return false;
         return true;
     };
 
@@ -192,7 +214,8 @@ function applyFilterAndSort() {
             // 部分看完：多季中至少一季已觀看、至少一季未觀看
             const partial = members.length > 1 && members.some(m => m.status === 'watched') && members.some(m => m.status === 'unwatched');
             if (!partial || matched.length === 0) continue;
-            matched = members;
+            // 篩未完結時只直接顯示符合的季，不把整組都攤開
+            if (finishedFilter !== 'unfinished') matched = members;
         }
         if (matched.length === 0) continue;
         groupList.push({ key, members, matched, rep: members[0] });
@@ -219,23 +242,24 @@ function applyFilterAndSort() {
     });
 
     currentFilteredData = groupList;
-    renderAnime(groupList, filtering);
+    renderAnime(groupList, filtering, finishedFilter);
 }
 
 // --- 5. 渲染橫排明細 ---
-function rowHtml(anime, group, isRep, filtering) {
+function rowHtml(anime, group, isRep, filtering, hideExpand = false) {
     const displayImg = anime.image ? anime.image : defaultImg;
     // 排序選「我的評分」時：有評分顯示自己的，沒評分右下空白（不顯示網評，避免搞混）
     const ratingSort = sortSelect.value === 'rating_desc' || sortSelect.value === 'rating_asc';
     const cardScore = ratingSort
         ? (Number(anime.rating) ? scoreDisplay({ ...anime, status: 'watched' }) : '')
         : scoreDisplay(anime);
-    const showExpand = isRep && group.members.length > 1;
+    const showExpand = isRep && !hideExpand && group.members.length > 1;
     // 預設收起：篩選/搜尋/選多季都不自動展開，只有使用者點「共N季」才展開
     const expanded = expandedSeries.has(group.key);
     return `
         <div class="card-img-wrap">
             <img class="row-img" src="${escapeHtml(displayImg)}" onerror="this.src='${defaultImg}'" alt="${escapeHtml(anime.title)}" loading="lazy" referrerpolicy="no-referrer">
+            ${finishedBadgeHtml(anime)}
             ${cardScore ? `<div class="score-overlay">${escapeHtml(cardScore)}</div>` : ''}
         </div>
         <div class="row-info">
@@ -265,7 +289,7 @@ function seasonCards(group) {
     });
 }
 
-function renderAnime(groupList, filtering) {
+function renderAnime(groupList, filtering, finishedFilter = 'all') {
     gridContainer.innerHTML = '';
     renderedGroups = new Map(groupList.map(g => [g.key, g]));
     renderedFiltering = filtering;
@@ -275,6 +299,19 @@ function renderAnime(groupList, filtering) {
     }
     const frag = document.createDocumentFragment();
     for (const group of groupList) {
+        if (finishedFilter === 'unfinished') {
+            // 篩未完結：符合的其他季直接顯示，不藏在展開裡，也不顯示第一季代表列
+            for (const member of group.matched) {
+                const card = document.createElement('div');
+                card.className = 'anime-row';
+                card.dataset.series = group.key;
+                card.dataset.animeId = member.id;
+                card.innerHTML = rowHtml(member, group, false, filtering, true);
+                frag.appendChild(card);
+            }
+            continue;
+        }
+        // 篩已完結（及其他情況）：正常只顯示第一季，點共N季才展開
         const card = document.createElement('div');
         card.className = 'anime-row';
         card.dataset.series = group.key;
@@ -345,6 +382,15 @@ function openDetailModalInner(anime) {
     }; }
     setText('modal-eps', anime.episodes ? anime.episodes + '集' : '--集');
     updateModalScore(anime);
+    { const fb = document.getElementById('modal-finished');
+      if (fb) {
+          if (anime.finished === null || anime.finished === undefined) { fb.style.display = 'none'; fb.textContent = ''; }
+          else {
+              fb.style.display = '';
+              fb.className = 'finished-badge ' + (anime.finished ? 'finished' : 'unfinished');
+              fb.textContent = anime.finished ? '已完結' : '未完結';
+          }
+      } }
     setText('modal-date', anime.date);
     setText('modal-note', anime.note || "");
 
@@ -390,7 +436,7 @@ function openDetailModalInner(anime) {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
                 btn.className = isCurrent ? 'related-item current' : 'related-item';
-                btn.innerHTML = `<span class="related-title">${escapeHtml(item.title)}</span><span class="related-right">${scoreDisplay(item) ? `<span class="related-score">${escapeHtml(scoreDisplay(item))}</span>` : ''}<span class="status-badge ${item.status}">${escapeHtml(item.statusText)}</span></span>`;
+                btn.innerHTML = `<span class="related-title">${escapeHtml(item.title)}</span><span class="related-right">${finishedBadgeHtml(item, true)}${scoreDisplay(item) ? `<span class="related-score">${escapeHtml(scoreDisplay(item))}</span>` : ''}<span class="status-badge ${item.status}">${escapeHtml(item.statusText)}</span></span>`;
                 if (!isCurrent) btn.onclick = () => openDetailModal(item);
                 relatedList.appendChild(btn);
             });
@@ -512,7 +558,7 @@ animeForm.onsubmit = async (e) => {
         closeModal('form-modal');
         const savedAnime = normalizeAnime(newId, firestoreData);
         const prevAnime = allAnimeData.find(item => item.id === newId);
-        if (prevAnime) savedAnime.webScore = prevAnime.webScore;
+        if (prevAnime) { savedAnime.webScore = prevAnime.webScore; savedAnime.finished = prevAnime.finished; }
         const existIdx = allAnimeData.findIndex(item => item.id === newId);
         if (existIdx >= 0) allAnimeData[existIdx] = savedAnime; else allAnimeData.push(savedAnime);
         await cacheSet(allAnimeData, cacheSavedAt || Date.now());
@@ -573,6 +619,7 @@ const resetExpandAndApply = () => { expandedSeries.clear(); applyFilterAndSort()
 searchInput.addEventListener('input', resetExpandAndApply);
 filterSelect.addEventListener('change', resetExpandAndApply);
 typeSelect.addEventListener('change', resetExpandAndApply);
+if (finishedSelect) finishedSelect.addEventListener('change', resetExpandAndApply);
 sortSelect.addEventListener('change', resetExpandAndApply);
 btnAdd.addEventListener('click', () => openEditForm(null));
 

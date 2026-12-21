@@ -37,6 +37,12 @@
                 <option value="single">單季</option>
                 <option value="multi">多季</option>
             </select>
+            <select id="finished-filter">
+                <option value="all">完結：全部</option>
+                <option value="finished">已完結</option>
+                <option value="unfinished">未完結</option>
+                <option value="unknown">未知</option>
+            </select>
             <select id="sort-select">
                 <option value="newest">日期：新 → 舊</option>
                 <option value="oldest">日期：舊 → 新</option>
@@ -58,6 +64,7 @@
         <div class="modal-content detail-content">
             <div class="detail-hero">
                 <img id="modal-img" src="" alt="封面圖">
+                <div id="modal-finished" class="finished-badge" style="display:none"></div>
                 <span class="close-btn" onclick="closeModal('detail-modal')">&times;</span>
 <h2 id="modal-title" contenteditable="true" spellcheck="false" title="點一下直接改名稱">標題</h2>
                 <div class="score-overlay" id="modal-score-overlay" style="display:none"></div>

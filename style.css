@@ -412,3 +412,16 @@ html, body { touch-action: manipulation; }
 .detail-note-wrap { background:#fff5f7; border-radius:14px; padding:10px 12px; font-size:.92rem; }
 #modal-note { border:none; background:transparent; border-radius:0; padding:0; min-width:70px; outline:none; }
 #modal-note:focus { background:rgba(255,255,255,.7); border-radius:8px; padding:1px 6px; }
+
+/* 2026-12-21 完結標籤（卡片/詳細頁左上、同系列）與完結篩選一排4個 */
+.finished-badge { position:absolute; left:6px; top:6px; z-index:2; color:#fff; border-radius:999px; padding:3px 8px; font-size:.62rem; font-weight:700; line-height:1.2; white-space:nowrap; pointer-events:none; box-shadow:0 1px 4px rgba(0,0,0,.25); }
+.finished-badge.finished { background:#16a34a; }
+.finished-badge.unfinished { background:#f59e0b; }
+.finished-badge.inline { position:static; font-size:.62rem; padding:2px 7px; box-shadow:none; }
+.detail-hero .finished-badge { left:10px; top:10px; font-size:.8rem; padding:4px 11px; }
+.filter-row select { font-size:.72rem; padding:6px 18px 6px 8px; background-position:right 7px center; }
+.filter-row #sort-select { flex:1.15; }
+@media (max-width:600px) {
+  .filter-row { gap:5px; }
+  .filter-row select { font-size:.68rem; padding:6px 16px 6px 6px; background-position:right 6px center; }
+}
