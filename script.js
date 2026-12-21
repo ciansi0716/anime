@@ -1,6 +1,6 @@
 // === 1. 引入 Firebase SDK ===
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, query, where, orderBy, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.1.0/firebase-firestore.js";
 
 // === 2. 你的 Firebase 專案金鑰配置 ===
 const firebaseConfig = {
@@ -35,8 +35,10 @@ const formModal = document.getElementById('form-modal');
 const animeForm = document.getElementById('anime-form');
 
 // --- 3. 本機快取（減少 Firestore 全量讀取） ---
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 快取有效期 6 小時
+const INCREMENTAL_MIN_INTERVAL_MS = 30 * 60 * 1000; // 增量檢查最短間隔 30 分鐘，避免每次開站都查
 let cacheSavedAt = 0;
+let lastSyncAt = 0; // 已同步到的 updatedAt（ms），只讀這之後的變更
+let lastCheckAt = 0; // 上次增量檢查時間，30 分鐘節流用
 
 // 完結狀態：讀 finished 欄位；true=已完結、false=未完結、沒資料=null（不顯示標籤）
 function normalizeFinished(v) {
@@ -76,6 +78,7 @@ function normalizeAnime(id, d) {
         type: d.animeType || 'single',
         webScore: (d.webScore === undefined || d.webScore === null || d.webScore === '') ? null : Number(d.webScore),
         finished: normalizeFinished(d.finished),
+        updatedAt: d.updatedAt?.toMillis ? d.updatedAt.toMillis() : (Number(d.updatedAt) || 0),
     };
 }
 
@@ -103,44 +106,55 @@ async function cacheSet(data, savedAt) {
         const dbCache = await idbOpen();
         await new Promise((resolve, reject) => {
             const tx = dbCache.transaction('kv', 'readwrite');
-            tx.objectStore('kv').put({ savedAt: savedAt, data: data }, 'animes-v2');
+            tx.objectStore('kv').put({ savedAt: savedAt, lastSyncAt: lastSyncAt, lastCheckAt: lastCheckAt, data: data }, 'animes-v2');
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
         });
     } catch (e) { console.log("快取寫入失敗", e); }
 }
 
-// --- 3b. 抓取資料（先用快取，過期或強制才全量讀 Firestore） ---
+// --- 3b. 抓取資料（快取優先；有快取只增量讀 updatedAt 之後的變更，無快取才全量一次） ---
 async function fetchAnimeData(forceRefresh = false) {
     const cached = await cacheGet();
-    if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
+    const hasCache = cached && Array.isArray(cached.data) && cached.data.length > 0;
+    if (hasCache) {
         cacheSavedAt = cached.savedAt || 0;
-        const blankImg = cached.data.filter(x => !x.image).length;
-        const marked = cached.data.filter(x => x.status === 'watched' || x.status === 'dropped').length;
-        const cacheStaleBad = marked === 0 || blankImg > cached.data.length * 0.05;
-        if (!forceRefresh && !cacheStaleBad && (Date.now() - cacheSavedAt) < CACHE_TTL_MS) {
-            allAnimeData = cached.data;
-            applyFilterAndSort();
-            return;
-        }
+        lastSyncAt = cached.lastSyncAt || cached.savedAt || 0;
+        lastCheckAt = cached.lastCheckAt || cached.savedAt || 0;
+        allAnimeData = cached.data;
+        applyFilterAndSort();
+        // 30 分鐘內已同步過就不查 Firestore（0 讀取）；按 ↻ 強制增量檢查
+        if (!forceRefresh && (Date.now() - lastCheckAt) < INCREMENTAL_MIN_INTERVAL_MS) return;
+        try {
+            const q = query(collection(db, "animes"),
+                where("updatedAt", ">", Timestamp.fromMillis(lastSyncAt)),
+                orderBy("updatedAt"));
+            const snap = await getDocs(q); // 只回傳變更文件；無變更約 1 次讀取
+            const byId = new Map(allAnimeData.map(x => [x.id, x]));
+            snap.forEach(d => {
+                const data = d.data();
+                if (data.deleted === true) byId.delete(d.id);
+                else byId.set(d.id, normalizeAnime(d.id, data));
+            });
+            allAnimeData = [...byId.values()];
+            snap.forEach(d => { const t = d.data().updatedAt?.toMillis?.() || 0; if (t > lastSyncAt) lastSyncAt = t; });
+            lastCheckAt = Date.now();
+            await cacheSet(allAnimeData, Date.now());
+            if (!snap.empty) applyFilterAndSort();
+        } catch (e) { console.error("增量同步失敗，沿用快取", e); }
+        return;
     }
     try {
-        if (!cached) gridContainer.innerHTML = '<p class="loading-text">資料載入中，請稍候...</p>';
+        gridContainer.innerHTML = '<p class="loading-text">資料載入中，請稍候...</p>';
         const querySnapshot = await getDocs(collection(db, "animes"));
         allAnimeData = [];
-        querySnapshot.forEach((docSnap) => {
-            allAnimeData.push(normalizeAnime(docSnap.id, docSnap.data()));
-        });
+        querySnapshot.forEach(d => allAnimeData.push(normalizeAnime(d.id, d.data())));
+        lastSyncAt = Date.now(); lastCheckAt = Date.now();
         await cacheSet(allAnimeData, Date.now());
         applyFilterAndSort();
     } catch (error) {
         console.error("Firebase 讀取錯誤:", error);
-        if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
-            allAnimeData = cached.data;
-            applyFilterAndSort();
-        } else {
-            gridContainer.innerHTML = "<p>讀取失敗，請檢查網路或金鑰設定。</p>";
-        }
+        gridContainer.innerHTML = "<p>讀取失敗，請檢查網路或金鑰設定。</p>";
     }
 }
 
@@ -458,7 +472,7 @@ async function saveAnimeFields(anime, changes) {
         watchStatus: watchStatusValue, animeType: anime.type || 'single', ...changes
     };
     try {
-        await setDoc(doc(db, "animes", anime.id), data, { merge: true });
+        await setDoc(doc(db, "animes", anime.id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
         if (gasApiUrl) fetch(gasApiUrl, { method:'POST', body: JSON.stringify({ ...data, action:'edit' }), mode:'no-cors' }).catch(()=>{});
         const idx = allAnimeData.findIndex(i => i.id === anime.id);
         if (idx >= 0) allAnimeData[idx] = anime;
@@ -544,7 +558,7 @@ animeForm.onsubmit = async (e) => {
     };
 
     try {
-        await setDoc(doc(db, "animes", newId), firestoreData, { merge: true });
+        await setDoc(doc(db, "animes", newId), { ...firestoreData, updatedAt: serverTimestamp() }, { merge: true });
         
         if (gasApiUrl && gasApiUrl !== "你的_GAS_網頁應用程式_網址") {
             const syncData = { ...firestoreData, action: document.getElementById('form-action').value };
@@ -574,7 +588,7 @@ async function deleteAnime(anime) {
     if (!confirm(`確定要刪除「${anime.title}」嗎？`)) return;
     try {
         
-        await deleteDoc(doc(db, "animes", anime.id));
+        await setDoc(doc(db, "animes", anime.id), { deleted: true, updatedAt: serverTimestamp() }, { merge: true }); // tombstone，讓其他裝置增量同步到刪除
         
         if (gasApiUrl && gasApiUrl !== "你的_GAS_網頁應用程式_網址") {
             fetch(gasApiUrl, {
@@ -623,7 +637,7 @@ if (finishedSelect) finishedSelect.addEventListener('change', resetExpandAndAppl
 sortSelect.addEventListener('change', resetExpandAndApply);
 btnAdd.addEventListener('click', () => openEditForm(null));
 
-// 手動重新整理按鈕（強制全量重讀 Firestore 並更新快取）
+// 手動重新整理按鈕（只增量查 updatedAt 之後的變更，不全量重讀）
 const btnRefresh = document.createElement('button');
 btnRefresh.id = 'btn-refresh';
 btnRefresh.innerText = '↻';
