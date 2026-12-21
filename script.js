@@ -342,7 +342,8 @@ function applyFilterAndSort() {
         if (keyword && !String(item.title).toLowerCase().includes(keyword)) return false;
         if (category !== 'all' && category !== 'partial_watched' && item.status !== category) return false;
         if (type !== 'all' && item.type !== type) return false;
-        if (finishedFilter === 'finished' && item.finished !== true) return false;
+        // 已完結/部分完結是系列層級判定（見下方整組判定），不在這裡逐季擋，
+        // 否則同系列不同季會被拆開、展開時缺季；只顯示第一季代表卡＋共N季展開
         if (finishedFilter === 'unfinished' && item.finished !== false) return false;
         if (finishedFilter === 'unknown' && item.finished !== null && item.finished !== undefined) return false;
         return true;
@@ -403,8 +404,13 @@ function applyFilterAndSort() {
             if (finishedFilter !== 'unfinished') matched = members;
         }
         if (matched.length === 0) continue;
-        // 篩已完結是系列層級：多季只要其中一季未完結，整個系列就不算已完結
-        if (finishedFilter === 'finished' && members.some(m => m.finished === false)) continue;
+        // 篩已完結是系列層級：多季只要其中一季未完結，整個系列就不算已完結；
+        // 至少一季已完結才算（全未知不算）。符合的系列不同季放一起：
+        // 只顯示第一季代表卡，點共N季展開全部季，不逐季散開成獨立卡
+        if (finishedFilter === 'finished') {
+            if (!members.some(m => m.finished === true) || members.some(m => m.finished === false)) continue;
+            matched = members;
+        }
         // 篩部分完結也是系列層級：系列裡同時有已完結的季和未完結的季才算
         // （passes 不逐筆擋 partial_finished，這裡整組判定；顯示照常第一季代表卡＋共N季展開）
         if (finishedFilter === 'partial_finished' &&
