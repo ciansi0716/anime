@@ -40,6 +40,7 @@ let cacheSavedAt = 0;
 let lastSyncAt = 0; // 已同步到的 updatedAt（ms），只讀這之後的變更
 let lastCheckAt = 0; // 上次增量檢查時間，30 分鐘節流用
 let syncError = '';
+let cleanupMsg = ''; // 整理刪除結果（試算表沒有的 ID 從資料庫刪除）
 try { const st = JSON.parse(localStorage.getItem('anime-sync-state') || '{}'); if (st.error) syncError = st.error; if (st.lastSuccess) lastCheckAt = st.lastSuccess; } catch (e) {}
 function fmtSyncTime(ms) {
     if (!ms) return '—';
@@ -59,12 +60,14 @@ function updateSyncUI() {
     const statusEl = document.getElementById('sync-status');
     const errEl = document.getElementById('sync-error');
     const lastEl = document.getElementById('sync-last');
+    const cleanupEl = document.getElementById('sync-cleanup');
     if (!btn) return;
     btn.textContent = syncError ? '⚠️ 同步' : '✓ 同步';
     btn.classList.toggle('sync-error-btn', !!syncError);
     if (statusEl) statusEl.textContent = syncError ? '⚠️ 無法同步' : '✓ 已同步';
     if (errEl) { errEl.style.display = syncError ? '' : 'none'; errEl.textContent = syncError ? '錯誤：' + syncError : ''; }
     if (lastEl) lastEl.textContent = '上次同步：' + fmtSyncTime(lastCheckAt);
+    if (cleanupEl) { cleanupEl.style.display = cleanupMsg ? '' : 'none'; cleanupEl.textContent = cleanupMsg; }
     try { localStorage.setItem('anime-sync-state', JSON.stringify({ error: syncError, lastSuccess: lastCheckAt })); } catch (e) {}
 }
 function setSyncOk() { syncError = ''; updateSyncUI(); }
@@ -193,6 +196,63 @@ async function fetchAnimeData(forceRefresh = false) {
     }
 }
 
+
+// --- 3c. 整理刪除：試算表刪掉的，網頁/資料庫也刪 ---
+// 按「重新同步」時跟試算表 ID 清單比對；試算表沒有的 ID 直接從 Firestore 刪除並移除本機快取。
+// 省讀取：用本機快取清單比對，不讀 Firestore；只有多出的 ID 才送刪除。
+async function cleanupExtraIds() {
+    if (!gasApiUrl || !allAnimeData.length) return;
+    let sheetIds;
+    try {
+        const res = await fetch(gasApiUrl + '?action=listIds');
+        const data = await res.json();
+        if (!data || data.ok !== true || !Array.isArray(data.ids)) throw new Error('試算表清單格式錯誤');
+        sheetIds = new Set(data.ids.map(x => String(x).trim()).filter(Boolean));
+    } catch (e) {
+        console.error("整理刪除失敗，讀不到試算表清單", e);
+        cleanupMsg = '整理刪除失敗：讀不到試算表清單';
+        updateSyncUI();
+        return;
+    }
+    // 防呆：清單太少視為讀取不完整，不刪任何資料
+    if (sheetIds.size < 1000 || sheetIds.size < allAnimeData.length * 0.5) {
+        cleanupMsg = '整理刪除取消：試算表清單不完整';
+        updateSyncUI();
+        return;
+    }
+    const now = Date.now();
+    // updatedAt 不明或剛新增（10 分鐘內）的先不刪，避免網站新增還沒同步到試算表就被誤刪
+    const extras = allAnimeData.filter(item =>
+        !sheetIds.has(String(item.id)) && item.updatedAt && (now - item.updatedAt > 10 * 60 * 1000));
+    if (!extras.length) {
+        cleanupMsg = '整理刪除：沒有多餘資料';
+        updateSyncUI();
+        return;
+    }
+    if (extras.length > 50) {
+        cleanupMsg = `整理刪除取消：多出 ${extras.length} 筆太多，請先確認試算表`;
+        updateSyncUI();
+        return;
+    }
+    const deletedIds = [];
+    for (const item of extras) {
+        try {
+            await deleteDoc(doc(db, "animes", item.id));
+            deletedIds.push(item.id);
+        } catch (e) { console.error("整理刪除失敗", item.id, e); }
+    }
+    if (deletedIds.length) {
+        const delSet = new Set(deletedIds);
+        allAnimeData = allAnimeData.filter(item => !delSet.has(item.id));
+        await cacheSet(allAnimeData, Date.now());
+        applyFilterAndSort();
+    }
+    cleanupMsg = deletedIds.length
+        ? `整理刪除：已刪 ${deletedIds.length} 筆（${deletedIds.join('、')}）`
+        : '整理刪除失敗';
+    updateSyncUI();
+}
+
 // --- 4. 篩選、排序與系列分組 ---
 const expandedSeries = new Set();
 
@@ -293,11 +353,11 @@ function applyFilterAndSort() {
     }
 
     const dateVal = (item) => { const t = item.date ? new Date(item.date).getTime() : 0; return isNaN(t) ? 0 : t; };
-    // 日期排序取第一季（rep）日期，不取最新季；評分排序取符合篩選成員中的代表值
+    // 排序鍵取符合篩選成員中的代表值，讓新季/高分季能浮上來
     groupList.sort((ga, gb) => {
         const A = ga.matched, B = gb.matched;
-        if (sortType === 'newest') return dateVal(gb.rep) - dateVal(ga.rep);
-        if (sortType === 'oldest') return dateVal(ga.rep) - dateVal(gb.rep);
+        if (sortType === 'newest') return Math.max(...B.map(dateVal)) - Math.max(...A.map(dateVal));
+        if (sortType === 'oldest') return Math.min(...A.map(dateVal)) - Math.min(...B.map(dateVal));
         if (sortType === 'id_asc') return String(ga.rep.id).localeCompare(String(gb.rep.id));
         if (sortType === 'id_desc') return String(gb.rep.id).localeCompare(String(ga.rep.id));
         if (sortType === 'rating_desc') return Math.max(...B.map(i => Number(i.rating) || 0)) - Math.max(...A.map(i => Number(i.rating) || 0));
@@ -713,6 +773,7 @@ if (btnResync) {
         btnResync.disabled = true;
         btnResync.textContent = '同步中…';
         await fetchAnimeData(true);
+        await cleanupExtraIds();
         btnResync.disabled = false;
         btnResync.textContent = '重新同步';
         updateSyncUI();
