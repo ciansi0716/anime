@@ -145,8 +145,9 @@ function escapeHtml(str) {
 function scoreDisplay(item, full = false) {
     if (item.status === 'watched') {
         const r = Number(item.rating);
-        if (full) return r ? `我的評分 ${getStarString(r)} ${r}` : '我的評分 —';
-        return r ? `⭐${r}` : '—';
+        const icon = r >= 4 ? '🩷' : r === 3 ? '🧡' : r >= 1 ? '❌' : '';
+        if (full) return r ? `${icon}${r}` : '—';
+        return r ? `${icon}${r}` : '—';
     }
     const has = item.webScore !== null && item.webScore !== undefined && item.webScore !== '' && !isNaN(item.webScore);
     if (full) return has ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : '⭐網評 —';
