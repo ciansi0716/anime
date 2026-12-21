@@ -425,3 +425,15 @@ html, body { touch-action: manipulation; }
   .filter-row { gap:5px; }
   .filter-row select { font-size:.68rem; padding:6px 16px 6px 6px; background-position:right 6px center; }
 }
+
+/* 同步小按鈕+放大（標題拿掉） */
+.header-row { justify-content:flex-end; }
+.header-actions { margin-left:auto; }
+.sync-btn { height:34px; padding:6px 12px; font-size:0.9rem; box-sizing:border-box; border:1.5px solid #ffd6e2; background:#fff; color:#e75480; border-radius:999px; cursor:pointer; font-weight:bold; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+.sync-btn:active { background:#ffeef3; }
+.sync-error-btn { background:#fff3cd; border-color:#f5c542; color:#8a6d00; }
+.sync-panel { max-width:860px; margin:0 auto 8px; background:#fff; border:1.5px solid #ffd6e2; border-radius:16px; padding:12px 14px; font-size:0.95rem; line-height:1.7; color:#4a2c3a; box-shadow:0 4px 14px rgba(255,122,162,.15); text-align:left; }
+#sync-status { font-weight:800; }
+.resync-btn { margin-top:8px; border:none; background:#ff7aa2; color:#fff; border-radius:999px; padding:8px 18px; font-size:0.95rem; font-weight:bold; cursor:pointer; }
+.resync-btn:disabled { opacity:.6; }
+:fullscreen body, body:fullscreen { background:#fff0f5; }

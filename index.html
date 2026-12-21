@@ -17,10 +17,17 @@
 
     <header>
         <div class="header-row">
-            <h1>🎀 我的動漫紀錄</h1>
             <div class="header-actions">
+                <button id="btn-sync" type="button" class="sync-btn" aria-expanded="false">↻ 同步</button>
+                <button id="btn-fullscreen" type="button" class="sync-btn">⛶ 放大</button>
                 <button id="btn-add" class="action-btn add-btn">+ 新增</button>
             </div>
+        </div>
+        <div id="sync-panel" class="sync-panel" style="display:none">
+            <div id="sync-status">同步狀態確認中…</div>
+            <div id="sync-error" style="display:none"></div>
+            <div id="sync-last">上次同步：—</div>
+            <button id="btn-resync" type="button" class="resync-btn">重新同步</button>
         </div>
         <div class="controls-bar">
             <input type="text" id="search-input" placeholder="🔍 搜尋動畫名稱..." />

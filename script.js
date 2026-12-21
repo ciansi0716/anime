@@ -39,6 +39,36 @@ const INCREMENTAL_MIN_INTERVAL_MS = 30 * 60 * 1000; // 增量檢查最短間隔 
 let cacheSavedAt = 0;
 let lastSyncAt = 0; // 已同步到的 updatedAt（ms），只讀這之後的變更
 let lastCheckAt = 0; // 上次增量檢查時間，30 分鐘節流用
+let syncError = '';
+try { const st = JSON.parse(localStorage.getItem('anime-sync-state') || '{}'); if (st.error) syncError = st.error; if (st.lastSuccess) lastCheckAt = st.lastSuccess; } catch (e) {}
+function fmtSyncTime(ms) {
+    if (!ms) return '—';
+    const d = new Date(ms);
+    const p2 = n => String(n).padStart(2, '0');
+    return `${d.getMonth()+1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+function describeSyncError(e) {
+    const msg = String(e?.code || e?.message || e || '');
+    if (/resource-exhausted|quota|RESOURCE_EXHAUSTED/i.test(msg)) return '額度不足';
+    if (/unavailable|network|offline|failed to fetch/i.test(msg)) return '網路連不上';
+    if (/permission-denied/i.test(msg)) return '權限不足';
+    return msg || '未知錯誤';
+}
+function updateSyncUI() {
+    const btn = document.getElementById('btn-sync');
+    const statusEl = document.getElementById('sync-status');
+    const errEl = document.getElementById('sync-error');
+    const lastEl = document.getElementById('sync-last');
+    if (!btn) return;
+    btn.textContent = syncError ? '⚠️ 同步' : '✓ 同步';
+    btn.classList.toggle('sync-error-btn', !!syncError);
+    if (statusEl) statusEl.textContent = syncError ? '⚠️ 無法同步' : '✓ 已同步';
+    if (errEl) { errEl.style.display = syncError ? '' : 'none'; errEl.textContent = syncError ? '錯誤：' + syncError : ''; }
+    if (lastEl) lastEl.textContent = '上次同步：' + fmtSyncTime(lastCheckAt);
+    try { localStorage.setItem('anime-sync-state', JSON.stringify({ error: syncError, lastSuccess: lastCheckAt })); } catch (e) {}
+}
+function setSyncOk() { syncError = ''; updateSyncUI(); }
+function setSyncFail(e) { syncError = describeSyncError(e); updateSyncUI(); }
 
 // 完結狀態：讀 finished 欄位；true=已完結、false=未完結、沒資料=null（不顯示標籤）
 function normalizeFinished(v) {
@@ -106,7 +136,7 @@ async function cacheSet(data, savedAt) {
         const dbCache = await idbOpen();
         await new Promise((resolve, reject) => {
             const tx = dbCache.transaction('kv', 'readwrite');
-            tx.objectStore('kv').put({ savedAt: savedAt, lastSyncAt: lastSyncAt, lastCheckAt: lastCheckAt, data: data }, 'animes-v2');
+            tx.objectStore('kv').put({ savedAt: savedAt, lastSyncAt: lastSyncAt, lastCheckAt: lastCheckAt, syncError: syncError, data: data }, 'animes-v2');
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
         });
@@ -120,11 +150,13 @@ async function fetchAnimeData(forceRefresh = false) {
     if (hasCache) {
         cacheSavedAt = cached.savedAt || 0;
         lastSyncAt = cached.lastSyncAt || cached.savedAt || 0;
-        lastCheckAt = cached.lastCheckAt || cached.savedAt || 0;
+        lastCheckAt = cached.lastCheckAt || cached.savedAt || lastCheckAt || 0;
+        if (cached.syncError !== undefined) syncError = cached.syncError || '';
+        updateSyncUI();
         allAnimeData = cached.data;
         applyFilterAndSort();
         // 30 分鐘內已同步過就不查 Firestore（0 讀取）；按 ↻ 強制增量檢查
-        if (!forceRefresh && (Date.now() - lastCheckAt) < INCREMENTAL_MIN_INTERVAL_MS) return;
+        if (!forceRefresh && (Date.now() - lastCheckAt) < INCREMENTAL_MIN_INTERVAL_MS) { updateSyncUI(); return; }
         try {
             const q = query(collection(db, "animes"),
                 where("updatedAt", ">", Timestamp.fromMillis(lastSyncAt)),
@@ -139,9 +171,10 @@ async function fetchAnimeData(forceRefresh = false) {
             allAnimeData = [...byId.values()];
             snap.forEach(d => { const t = d.data().updatedAt?.toMillis?.() || 0; if (t > lastSyncAt) lastSyncAt = t; });
             lastCheckAt = Date.now();
+            setSyncOk();
             await cacheSet(allAnimeData, Date.now());
             if (!snap.empty) applyFilterAndSort();
-        } catch (e) { console.error("增量同步失敗，沿用快取", e); }
+        } catch (e) { console.error("增量同步失敗，沿用快取", e); setSyncFail(e); }
         return;
     }
     try {
@@ -150,10 +183,12 @@ async function fetchAnimeData(forceRefresh = false) {
         allAnimeData = [];
         querySnapshot.forEach(d => allAnimeData.push(normalizeAnime(d.id, d.data())));
         lastSyncAt = Date.now(); lastCheckAt = Date.now();
+        setSyncOk();
         await cacheSet(allAnimeData, Date.now());
         applyFilterAndSort();
     } catch (error) {
         console.error("Firebase 讀取錯誤:", error);
+        setSyncFail(error);
         gridContainer.innerHTML = "<p>讀取失敗，請檢查網路或金鑰設定。</p>";
     }
 }
@@ -637,20 +672,46 @@ if (finishedSelect) finishedSelect.addEventListener('change', resetExpandAndAppl
 sortSelect.addEventListener('change', resetExpandAndApply);
 btnAdd.addEventListener('click', () => openEditForm(null));
 
-// 手動重新整理按鈕（只增量查 updatedAt 之後的變更，不全量重讀）
-const btnRefresh = document.createElement('button');
-btnRefresh.id = 'btn-refresh';
-btnRefresh.innerText = '↻';
-btnRefresh.title = '重新從資料庫載入最新資料';
-btnRefresh.addEventListener('click', async () => {
-    btnRefresh.disabled = true;
-    btnRefresh.innerText = '…';
-    await fetchAnimeData(true);
-    btnRefresh.disabled = false;
-    btnRefresh.innerText = '↻';
-});
-btnAdd.parentNode.insertBefore(btnRefresh, btnAdd.nextSibling);
-
+// 同步小按鈕：點開顯示狀態/錯誤/上次同步，重新同步只增量查
+const btnSync = document.getElementById('btn-sync');
+const syncPanel = document.getElementById('sync-panel');
+const btnResync = document.getElementById('btn-resync');
+if (btnSync && syncPanel) {
+    btnSync.addEventListener('click', () => {
+        const open = syncPanel.style.display !== 'none';
+        syncPanel.style.display = open ? 'none' : '';
+        btnSync.setAttribute('aria-expanded', String(!open));
+        updateSyncUI();
+    });
+}
+if (btnResync) {
+    btnResync.addEventListener('click', async () => {
+        btnResync.disabled = true;
+        btnResync.textContent = '同步中…';
+        await fetchAnimeData(true);
+        btnResync.disabled = false;
+        btnResync.textContent = '重新同步';
+        updateSyncUI();
+    });
+}
+// 放大按鈕：全螢幕切換
+const btnFullscreen = document.getElementById('btn-fullscreen');
+function updateFullscreenBtn() {
+    if (btnFullscreen) btnFullscreen.textContent = document.fullscreenElement ? '⛶ 縮小' : '⛶ 放大';
+}
+if (btnFullscreen) {
+    btnFullscreen.addEventListener('click', async () => {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+            else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
+            else alert('這個瀏覽器不支援全螢幕放大');
+        } catch (e) { console.error('全螢幕失敗', e); alert('無法放大：' + (e.message || e)); }
+        updateFullscreenBtn();
+    });
+    document.addEventListener('fullscreenchange', updateFullscreenBtn);
+}
+updateSyncUI();
 
 // 編輯頁點星星評分
 function renderFormStars() {
