@@ -220,15 +220,37 @@ function scoreDisplay(item, full = false) {
     return full ? `⭐網評 ${Number(item.webScore).toFixed(1)}` : `⭐${Number(item.webScore).toFixed(1)}`;
 }
 
-// 詳細頁分數：沒分數就空白並隱藏標籤/疊圖，不顯示—
+// 詳細頁分數：沒分數就空白並隱藏疊圖，不顯示—
 function updateModalScore(anime) {
     const txt = scoreDisplay(anime);
-    ['modal-score', 'modal-score-overlay'].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.textContent = txt;
-        el.style.display = txt ? '' : 'none';
-    });
+    const el = document.getElementById('modal-score-overlay');
+    if (!el) return;
+    el.textContent = txt;
+    el.style.display = txt ? '' : 'none';
+}
+// 詳細頁我的評分：只有已觀看才顯示，星星直接按（再按同一顆取消）
+function renderModalStars(anime) {
+    const wrap = document.getElementById('modal-my-rating');
+    const stars = document.getElementById('modal-stars');
+    if (!wrap || !stars) return;
+    if (anime.status !== 'watched') { wrap.style.display = 'none'; stars.innerHTML = ''; return; }
+    wrap.style.display = '';
+    const val = parseInt(anime.rating) || 0;
+    stars.innerHTML = '';
+    for (let i = 1; i <= 5; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = '⭐';
+        b.className = i <= val ? 'star-on' : 'star-off';
+        b.setAttribute('aria-label', '評分 ' + i + ' 星');
+        b.onclick = async () => {
+            anime.rating = (parseInt(anime.rating) === i) ? '' : i;
+            renderModalStars(anime);
+            updateModalScore(anime);
+            await saveAnimeFields(anime, { rating: anime.rating });
+        };
+        stars.appendChild(b);
+    }
 }
 function applyFilterAndSort() {
     const keyword = searchInput.value.toLowerCase().trim();
@@ -427,10 +449,12 @@ function openDetailModalInner(anime) {
         anime.status = statusSelect.value;
         anime.statusText = map[anime.status][0];
         updateModalScore(anime);
+        renderModalStars(anime);
         await saveAnimeFields(anime, { watchStatus: map[anime.status][1] });
     }; }
     setText('modal-eps', anime.episodes ? anime.episodes + '集' : '--集');
     updateModalScore(anime);
+    renderModalStars(anime);
     { const fb = document.getElementById('modal-finished');
       if (fb) {
           if (anime.finished === null || anime.finished === undefined) { fb.style.display = 'none'; fb.textContent = ''; }

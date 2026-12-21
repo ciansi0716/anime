@@ -472,3 +472,11 @@ html, body { touch-action: manipulation; }
 /* 同步浮動按鈕：跟著捲軸，不用拉回頂部 */
 .search-row .sync-btn { position:fixed; right:16px; bottom:calc(20px + env(safe-area-inset-bottom)); z-index:999; height:44px; padding:10px 18px; font-size:.95rem; border-radius:999px; box-shadow:0 6px 20px rgba(231,84,128,.35); }
 .sync-panel { position:fixed; right:16px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:999; width:min(320px,calc(100vw - 32px)); margin:0; box-shadow:0 10px 30px rgba(0,0,0,.18); }
+
+/* 詳情頁：我的評分（已觀看才顯示）與備註同行，備註縮小 */
+.detail-tags-2 { align-items:center; flex-wrap:nowrap; gap:8px; }
+.detail-my-rating { flex:none; display:inline-flex; align-items:center; white-space:nowrap; font-size:.85rem; color:#8a5a6d; font-weight:bold; }
+.modal-stars { display:inline-flex; gap:0; }
+.modal-stars button { background:none; border:none; font-size:.95rem; padding:0 1px; cursor:pointer; line-height:1; }
+.modal-stars .star-off { opacity:.25; filter:grayscale(1); }
+.detail-tags-2 .detail-note-wrap { flex:1; min-width:0; padding:6px 10px; font-size:.8rem; border-radius:10px; }
