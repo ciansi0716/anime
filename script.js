@@ -352,12 +352,17 @@ function applyFilterAndSort() {
         groupList.push({ key, members, matched, rep: members[0] });
     }
 
-    const dateVal = (item) => { const t = item.date ? new Date(item.date).getTime() : 0; return isNaN(t) ? 0 : t; };
-    // 排序鍵取符合篩選成員中的代表值，讓新季/高分季能浮上來
+    const dateVal = (item) => { const t = item.date ? new Date(item.date).getTime() : NaN; return isNaN(t) ? null : t; };
+    // 日期排序一律取第一季（rep）日期，與卡片顯示日期一致，不受篩選到哪一季影響；沒日期排最後
     groupList.sort((ga, gb) => {
         const A = ga.matched, B = gb.matched;
-        if (sortType === 'newest') return Math.max(...B.map(dateVal)) - Math.max(...A.map(dateVal));
-        if (sortType === 'oldest') return Math.min(...A.map(dateVal)) - Math.min(...B.map(dateVal));
+        if (sortType === 'newest' || sortType === 'oldest') {
+            const da = dateVal(ga.rep), db = dateVal(gb.rep);
+            if (da === null && db === null) return 0;
+            if (da === null) return 1;
+            if (db === null) return -1;
+            return sortType === 'newest' ? db - da : da - db;
+        }
         if (sortType === 'id_asc') return String(ga.rep.id).localeCompare(String(gb.rep.id));
         if (sortType === 'id_desc') return String(gb.rep.id).localeCompare(String(ga.rep.id));
         if (sortType === 'rating_desc') return Math.max(...B.map(i => Number(i.rating) || 0)) - Math.max(...A.map(i => Number(i.rating) || 0));
