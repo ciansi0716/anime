@@ -337,9 +337,19 @@ function applyFilterAndSort() {
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(item);
     }
+    // 同系列一律依日期排序：第一季最舊、最後一季最新，劇場版依日期插入TV之間；沒日期排最後，同日再比編號
+    const seriesDateSort = (a, b) => {
+        const ta = a.date ? new Date(a.date).getTime() : NaN;
+        const tb = b.date ? new Date(b.date).getTime() : NaN;
+        const va = isNaN(ta) ? null : ta, vb = isNaN(tb) ? null : tb;
+        if (va === null && vb === null) return seasonNum(a) - seasonNum(b) || String(a.id).localeCompare(String(b.id));
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        return va - vb || seasonNum(a) - seasonNum(b) || String(a.id).localeCompare(String(b.id));
+    };
     let groupList = [];
     for (const [key, members] of groups) {
-        members.sort((a, b) => seasonNum(a) - seasonNum(b) || String(a.id).localeCompare(String(b.id)));
+        members.sort(seriesDateSort);
         let matched = members.filter(passes);
         if (category === 'partial_watched') {
             // 部分看完：多季中至少一季已觀看、至少一季未觀看
@@ -569,7 +579,7 @@ function openDetailModalInner(anime) {
             return String(item.id).split('-')[0] === currentSeriesId;
         });
         if (siblings.length > 1) {
-            siblings.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+            siblings.sort((a, b) => { const ta=a.date?new Date(a.date).getTime():NaN, tb=b.date?new Date(b.date).getTime():NaN; if(isNaN(ta)&&isNaN(tb)) return String(a.id).localeCompare(String(b.id)); if(isNaN(ta)) return 1; if(isNaN(tb)) return -1; return ta-tb || String(a.id).localeCompare(String(b.id)); }); // 同系列依日期，劇場版依日期插入
             siblings.forEach(item => {
                 const btn = document.createElement('div');
                 const isCurrent = (item.id === anime.id);
