@@ -293,11 +293,11 @@ function applyFilterAndSort() {
     }
 
     const dateVal = (item) => { const t = item.date ? new Date(item.date).getTime() : 0; return isNaN(t) ? 0 : t; };
-    // 排序鍵取符合篩選成員中的代表值，讓新季/高分季能浮上來
+    // 日期排序取第一季（rep）日期，不取最新季；評分排序取符合篩選成員中的代表值
     groupList.sort((ga, gb) => {
         const A = ga.matched, B = gb.matched;
-        if (sortType === 'newest') return Math.max(...B.map(dateVal)) - Math.max(...A.map(dateVal));
-        if (sortType === 'oldest') return Math.min(...A.map(dateVal)) - Math.min(...B.map(dateVal));
+        if (sortType === 'newest') return dateVal(gb.rep) - dateVal(ga.rep);
+        if (sortType === 'oldest') return dateVal(ga.rep) - dateVal(gb.rep);
         if (sortType === 'id_asc') return String(ga.rep.id).localeCompare(String(gb.rep.id));
         if (sortType === 'id_desc') return String(gb.rep.id).localeCompare(String(ga.rep.id));
         if (sortType === 'rating_desc') return Math.max(...B.map(i => Number(i.rating) || 0)) - Math.max(...A.map(i => Number(i.rating) || 0));
