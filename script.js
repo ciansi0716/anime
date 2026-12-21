@@ -221,10 +221,13 @@ async function cleanupExtraIds() {
         return;
     }
     const now = Date.now();
-    // updatedAt 不明或剛新增（10 分鐘內）的先不刪，避免網站新增還沒同步到試算表就被誤刪
+    // 剛新增（10 分鐘內）的先不刪，避免網站新增還沒同步到試算表就被誤刪；
+    // updatedAt 不明的是舊快取殘留（例如改編號前的舊 ID），要刪，否則永遠清不掉
     const extras = allAnimeData.filter(item =>
-        !sheetIds.has(String(item.id)) && item.updatedAt && (now - item.updatedAt > 10 * 60 * 1000));
-    if (extras.length > 50) {
+        !sheetIds.has(String(item.id)) && (!item.updatedAt || (now - item.updatedAt > 10 * 60 * 1000)));
+    // 上限放寬：一次刪很多筆後快取殘留可能超過 50 筆，原本 >50 全取消會永遠刪不掉；
+    // 清單完整性已由上面的筆數防呆把關，這裡只擋異常大量
+    if (extras.length > 500) {
         cleanupMsg = `整理刪除取消：多出 ${extras.length} 筆太多，請先確認試算表`;
         updateSyncUI();
         return;
@@ -345,9 +348,35 @@ function applyFilterAndSort() {
         return true;
     };
 
+    // 代表卡去重：快取若殘留改編號前的舊 ID（同名同日期、不同系列編號，
+    // 例如天降之物第2期 0031-02 與舊 0032-02），未看完等篩選會多出一張獨立卡。
+    // 同 ID 只留一筆；同名同日期只留系列筆數較多那組的（正式系列），
+    // 整理刪除同步後快取本身也會清掉，這裡先確保畫面不重複。
+    const seriesSizes = new Map();
+    for (const item of allAnimeData) {
+        const k = seriesKey(item);
+        seriesSizes.set(k, (seriesSizes.get(k) || 0) + 1);
+    }
+    const byId = new Map();
+    for (const item of allAnimeData) {
+        const prev = byId.get(String(item.id));
+        if (!prev || (item.updatedAt || 0) >= (prev.updatedAt || 0)) byId.set(String(item.id), item);
+    }
+    const byTitleDate = new Map();
+    for (const item of byId.values()) {
+        const title = String(item.title || '').trim();
+        if (!title || !item.date) { byTitleDate.set('id:' + item.id, item); continue; }
+        const k = title + '|' + item.date;
+        const prev = byTitleDate.get(k);
+        if (!prev) { byTitleDate.set(k, item); continue; }
+        const sizeDiff = (seriesSizes.get(seriesKey(item)) || 0) - (seriesSizes.get(seriesKey(prev)) || 0);
+        if (sizeDiff > 0 || (sizeDiff === 0 && String(item.id) < String(prev.id))) byTitleDate.set(k, item);
+    }
+    const dedupedData = [...byTitleDate.values()];
+
     // 依系列編號分組；任一季符合篩選，整組出現（不會被第一季藏起來）
     const groups = new Map();
-    for (const item of allAnimeData) {
+    for (const item of dedupedData) {
         const key = seriesKey(item);
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(item);
