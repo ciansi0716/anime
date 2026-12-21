@@ -694,23 +694,29 @@ if (btnResync) {
         updateSyncUI();
     });
 }
-// 放大按鈕：全螢幕切換
-const btnFullscreen = document.getElementById('btn-fullscreen');
-function updateFullscreenBtn() {
-    if (btnFullscreen) btnFullscreen.textContent = document.fullscreenElement ? '⛶ 縮小' : '⛶ 放大';
+// 卡片放大左右+-：100/150/200%，只首頁卡片(grid)，資料頁不放大；記住選擇
+const ZOOM_LEVELS = [100, 150, 200];
+let zoomIdx = Math.max(0, ZOOM_LEVELS.indexOf(parseInt(localStorage.getItem('animeCardZoom')) || 100));
+function applyCardZoom() {
+    const grid = document.getElementById('anime-grid');
+    const label = document.getElementById('zoom-label');
+    const outBtn = document.getElementById('btn-zoom-out');
+    const inBtn = document.getElementById('btn-zoom-in');
+    const level = ZOOM_LEVELS[zoomIdx];
+    if (grid) {
+        grid.classList.remove('zoom-100', 'zoom-150', 'zoom-200');
+        grid.classList.add('zoom-' + level);
+    }
+    if (label) label.textContent = level + '%';
+    if (outBtn) outBtn.disabled = zoomIdx === 0;
+    if (inBtn) inBtn.disabled = zoomIdx === ZOOM_LEVELS.length - 1;
+    try { localStorage.setItem('animeCardZoom', String(level)); } catch (e) {}
 }
-if (btnFullscreen) {
-    btnFullscreen.addEventListener('click', async () => {
-        try {
-            if (document.fullscreenElement) await document.exitFullscreen();
-            else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-            else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
-            else alert('這個瀏覽器不支援全螢幕放大');
-        } catch (e) { console.error('全螢幕失敗', e); alert('無法放大：' + (e.message || e)); }
-        updateFullscreenBtn();
-    });
-    document.addEventListener('fullscreenchange', updateFullscreenBtn);
-}
+const btnZoomOut = document.getElementById('btn-zoom-out');
+const btnZoomIn = document.getElementById('btn-zoom-in');
+if (btnZoomOut) btnZoomOut.addEventListener('click', () => { if (zoomIdx > 0) { zoomIdx--; applyCardZoom(); } });
+if (btnZoomIn) btnZoomIn.addEventListener('click', () => { if (zoomIdx < ZOOM_LEVELS.length - 1) { zoomIdx++; applyCardZoom(); } });
+applyCardZoom();
 updateSyncUI();
 
 // 編輯頁點星星評分

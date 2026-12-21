@@ -437,3 +437,29 @@ html, body { touch-action: manipulation; }
 .resync-btn { margin-top:8px; border:none; background:#ff7aa2; color:#fff; border-radius:999px; padding:8px 18px; font-size:0.95rem; font-weight:bold; cursor:pointer; }
 .resync-btn:disabled { opacity:.6; }
 :fullscreen body, body:fullscreen { background:#fff0f5; }
+
+/* 搜尋同一行：同步 + 卡片放大左右+-（只首頁卡片，資料頁不放大） */
+.search-row { display:flex; flex-wrap:nowrap; gap:6px; width:100%; align-items:center; }
+.search-row #search-input { flex:1; min-width:0; width:auto; }
+.search-row .sync-btn { flex:none; height:36px; padding:6px 10px; font-size:.82rem; }
+.zoom-control { flex:none; display:flex; align-items:center; height:36px; box-sizing:border-box; background:#fff; border:1.5px solid #ffd6e2; border-radius:999px; overflow:hidden; color:#e75480; font-weight:700; font-size:.82rem; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+.zoom-control button { border:0; background:#fff; color:#e75480; width:30px; height:100%; font-size:1rem; font-weight:800; cursor:pointer; padding:0; touch-action:manipulation; }
+.zoom-control button:active { background:#ffeef3; }
+.zoom-control button:disabled { opacity:.35; }
+.zoom-control span { min-width:44px; text-align:center; white-space:nowrap; }
+/* 100%預設欄數；150%卡片放大、200%更大（只grid） */
+.grid-container.zoom-150 { grid-template-columns:repeat(4,1fr); }
+.grid-container.zoom-200 { grid-template-columns:repeat(3,1fr); }
+.grid-container.zoom-150 .row-info h3, .grid-container.zoom-200 .row-info h3 { font-size:.85rem; height:2.2rem; }
+.grid-container.zoom-150 .row-meta, .grid-container.zoom-200 .row-meta { font-size:.75rem; }
+@media (max-width:900px){
+  .grid-container.zoom-150 { grid-template-columns:repeat(3,1fr); }
+  .grid-container.zoom-200 { grid-template-columns:repeat(2,1fr); }
+}
+@media (max-width:600px){
+  .grid-container.zoom-150 { grid-template-columns:repeat(2,1fr); gap:10px; }
+  .grid-container.zoom-200 { grid-template-columns:repeat(1,1fr); gap:12px; }
+  .search-row .sync-btn { padding:6px 8px; }
+  .zoom-control span { min-width:40px; }
+  .zoom-control button { width:26px; }
+}
