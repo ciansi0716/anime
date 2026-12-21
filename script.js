@@ -403,6 +403,8 @@ function applyFilterAndSort() {
             if (finishedFilter !== 'unfinished') matched = members;
         }
         if (matched.length === 0) continue;
+        // 篩已完結是系列層級：多季只要其中一季未完結，整個系列就不算已完結
+        if (finishedFilter === 'finished' && members.some(m => m.finished === false)) continue;
         const rep = members.reduce((a, b) => seasonNum(b) < seasonNum(a) ? b : a, members[0]);
         groupList.push({ key, members, matched, rep });
     }
