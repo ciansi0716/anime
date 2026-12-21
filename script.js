@@ -429,6 +429,14 @@ function applyFilterAndSort() {
             const wb = (gb.rep.webScore === null || gb.rep.webScore === undefined || isNaN(gb.rep.webScore)) ? -1 : gb.rep.webScore;
             return wb - wa;
         }
+        if (sortType === 'seasons_desc' || sortType === 'seasons_asc') {
+            // 季數排序：以系列總筆數（含劇場版/外傳/特別篇，與卡片「共N季」一致）為準，
+            // 不受篩選到哪一季影響；同季數再比編號小→大，順序固定
+            const diff = sortType === 'seasons_desc'
+                ? gb.members.length - ga.members.length
+                : ga.members.length - gb.members.length;
+            return diff || String(ga.rep.id).localeCompare(String(gb.rep.id));
+        }
         return 0;
     });
 
